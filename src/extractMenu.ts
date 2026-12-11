@@ -2,8 +2,22 @@ export type Entry={name:string;price:string;category:string;description:string;s
 export function extractMenu(text:string){
  const items:Entry[]=[]
  let category='Cardápio', pending=''
- for(const raw of text.split(/\r?\n/)){
-  const line=raw.trim().replace(/\s+/g,' ')
+ // Some menus put products from two columns on the same OCR line.
+// Split only after an explicit money value with cents when another value follows.
+ const lines=text.split(/\r?\n/).flatMap(raw=>{
+  const prices=[...raw.matchAll(/(?:R\s*\$\s*|\$\s*|\s+)(\d{1,5})[,.]\s*\d{2}(?!\d)/gi)]
+  if(prices.length<2)return [raw]
+  const parts:string[]=[]
+  let start=0
+  for(const p of prices){
+   const end=p.index!+p[0].length
+   parts.push(raw.slice(start,end));start=end
+  }
+  if(raw.slice(start).trim())parts.push(raw.slice(start))
+  return parts
+ })
+ for(const raw of lines){
+  const line=raw.trim().replace(/\s+/g,' ').replace(/\bR\s*[S§]\s*(?=\d)/gi,'R$ ').replace(/(\d)[,·]\s*(\d{2})\s*$/,'$1,$2')
   if(!line||/^(cardápio|menu|telefone|whats|pix|contato|www\.|@|tel:)/i.test(line))continue
   const price=line.match(/(?:R\s*\$\s*|\$\s*|\s+|[.…:–-]{2,}|^)(\d{1,5})(?:[,.]\s*(\d{2}))?\s*$/i)
   if(price){

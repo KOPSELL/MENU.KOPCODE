@@ -68,9 +68,25 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
     palette.set(key,(palette.get(key)||0)+1)
    }
    const dominant=[...palette].sort((a,b)=>b[1]-a[1])[0]
+   let panel:{top:number;bottom:number;left:number;right:number}|undefined
    if(dominant&&dominant[1]>130){
     const key=dominant[0],r=((key>>6)*32)+16,g=(((key>>3)&7)*32)+16,b=((key&7)*32)+16
     const pixels=crop.getContext('2d')!.getImageData(0,0,crop.width,crop.height)
+    const bands:{y:number;left:number;right:number}[]=[]
+    for(let y=0;y<crop.height;y+=6){
+     let count=0,left=crop.width,right=0
+     for(let x=0;x<crop.width;x+=6){
+      const k=4*(y*crop.width+x)
+      if(Math.max(Math.abs(pixels.data[k]-r),Math.abs(pixels.data[k+1]-g),Math.abs(pixels.data[k+2]-b))<42){
+       count++;left=Math.min(left,x);right=x
+      }
+     }
+     if(count*6>crop.width*.58)bands.push({y,left,right})
+    }
+    if(bands.length*6>crop.height*.28){
+     const median=(values:number[])=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)]
+     panel={top:bands[0].y,bottom:Math.min(crop.height,bands[bands.length-1].y+6),left:median(bands.map(v=>v.left)),right:median(bands.map(v=>v.right))}
+    }
     for(let k=0;k<pixels.data.length;k+=4){
      const distance=Math.max(Math.abs(pixels.data[k]-r),Math.abs(pixels.data[k+1]-g),Math.abs(pixels.data[k+2]-b))
      const gray=255-Math.min(255,Math.max(0,distance-25)*3)
@@ -92,6 +108,28 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
    }
    const layout=region==='all'?PSM.AUTO:PSM.SINGLE_BLOCK
    let best=await run(enhanced,layout)
+   if(panel&&region==='all'){
+    // Read the two columns independently, retaining their original coordinates.
+    const {top,bottom,left,right}=panel
+    const w=right-left,mid=Math.round(left+w*.68),inset=Math.round(w*.024)
+    try{
+     const lines:import('tesseract.js').Line[]=[]
+     await worker.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT})
+     for(const [start,end] of [[left+inset,mid],[mid,right-inset]]){
+      const strip=document.createElement('canvas')
+      strip.width=end-start;strip.height=bottom-top
+      strip.getContext('2d')!.drawImage(enhanced,start,top,strip.width,strip.height,0,0,strip.width,strip.height)
+      const {data}=await worker.recognize(strip,{}, {blocks:true})
+      for(const block of data.blocks||[])for(const p of block.paragraphs||[])for(const line of p.lines||[]){
+       lines.push({...line,words:line.words.map(word=>({...word,bbox:{x0:word.bbox.x0+start,x1:word.bbox.x1+start,y0:word.bbox.y0+top,y1:word.bbox.y1+top}}))})
+      }
+     }
+     const items=readPriceColumn(lines,enhanced.width,categoryNames)
+     if(items.length>=Math.max(2,best.items.length-1)&&items.every(i=>i.description&&i.name)&&items.filter(i=>i.selected).length>=items.length*.8){
+      best={items,text:lines.map(l=>l.text).join('\n'),score:150,quality:90,positioned:true}
+     }
+    }catch{/* Keep the full-page reading if a column cannot be read. */}
+   }
    const multiple=(best.text.split(/\r?\n/).filter(l=>(l.match(/\d+[,.]\s*\d{2}(?!\d)/g)||[]).length>1).length>=2)
    if(!best.positioned&&region==='all'&&crop.width>crop.height*.8&&(multiple||crop.width>crop.height*1.35)){
     const halves=[]
@@ -147,11 +185,12 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
  <div style={{display:'flex',flexWrap:'wrap',gap:8,margin:'14px 0'}} aria-label="Categorias identificadas">{groups.map(g=><span key={g.name} style={{border:'1px solid #bfa98f80',padding:'8px 12px',borderRadius:12}}><b>{g.name}</b> · {g.count} {g.count===1?'item':'itens'}<small style={{display:'block'}}>{g.existing?'Categoria existente':g.name==='Cardápio'?'Sem seção identificada · revise':'Nova categoria'}</small></span>)}</div>
  <datalist id={'ocr-categories-'+id}>{options.map(c=><option key={c} value={c}/>)}</datalist>
  {rows.map((r,i)=><div className="scan-row" key={i}>
+ <div style={{gridColumn:'1/-1'}}><strong>{r.name}</strong> · R$ {r.price}<div>{r.description||'Descrição não identificada'}</div></div>
  <label><input type="checkbox" checked={r.selected} onChange={e=>edit(i,{selected:e.target.checked})}/>{duplicate[i]?' Já existe':' Incluir'}</label>
  <input aria-label="Produto" value={r.name} maxLength={150} onChange={e=>edit(i,{name:e.target.value})}/>
  <input aria-label="Preço" inputMode="decimal" value={r.price} onChange={e=>edit(i,{price:e.target.value})}/>
  <label style={{gridColumn:"1/-1"}}>Categoria do produto<input aria-label="Categoria" list={"ocr-categories-"+id} value={r.category} maxLength={80} onChange={e=>edit(i,{category:e.target.value})}/></label>
  <input aria-label="Descrição" placeholder="Descrição opcional" value={r.description} onChange={e=>edit(i,{description:e.target.value})}/></div>)}</>}
- {error&&<p role="alert">{error}</p>}{!!rows.length&&<button className="btn primary full" style={{position:'sticky',bottom:0}} disabled={!!busy||!chosen.length} onClick={save}>Cadastrar {chosen.length} itens em {groups.filter(g=>g.count>0).length} categorias</button>}
+ {error&&<p role="alert">{error}</p>}{!!rows.length&&<button className="btn primary full" style={{position:'sticky',bottom:0}} disabled={!!busy||!chosen.length} onClick={save}>Cadastrar {chosen.length} itens em {groups.filter(g=>g.count>0).length} {groups.filter(g=>g.count>0).length===1?'categoria':'categorias'}</button>}
  </section></div>}</>
 }

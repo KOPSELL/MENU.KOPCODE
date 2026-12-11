@@ -1,9 +1,9 @@
 import {useRef,useState} from 'react'
 import {Camera,ImagePlus,X} from 'lucide-react'
-import {extractMenu,type Entry} from './extractMenu'
+import {categoryKey,extractMenu,type Entry} from './extractMenu'
 import type {SupabaseClient} from '@supabase/supabase-js'
 
-export function PhotoMenu({db,id,names,onDone}:{db:SupabaseClient;id:string;names:string[];onDone:(n:number)=>void}){
+export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;id:string;names:string[];categoryNames:string[];onDone:(n:number)=>void}){
  const [open,show]=useState(false),[rows,set]=useState<Entry[]>([]),[busy,work]=useState(''),[error,warn]=useState(''),[raw,read]=useState('')
  const [part,setPart]=useState<'all'|'left'|'right'>('all'),[angle,setAngle]=useState(0),[fileName,setFileName]=useState(''),[preview,setPreview]=useState('')
  const source=useRef<File|null>(null)
@@ -80,7 +80,7 @@ export function PhotoMenu({db,id,names,onDone}:{db:SupabaseClient;id:string;name
      if(candidate.score>best.score)best=candidate
     }
    }
-   read(best.text);set(best.items)
+   read(best.text);set(best.items.map(item=>({...item,category:categoryNames.find(name=>categoryKey(name)===categoryKey(item.category))||item.category})).sort((a,b)=>a.category.localeCompare(b.category,'pt-BR')))
    if(!best.items.length)warn(best.text.trim()?'Encontrei texto, mas não identifiquei produtos com preços. Selecione uma metade ou gire a foto e tente novamente.':'Não consegui identificar texto nesta foto. Tente girar ou usar uma imagem mais nítida.')
   }catch{warn(phase==='image'?'Não consegui abrir este arquivo. Confira se ele é uma imagem JPEG, JPG, PNG ou WebP válida.':'Não consegui iniciar ou concluir o reconhecimento. Verifique a conexão e use Ler novamente.')}
   finally{dispose();work('');void worker?.terminate().catch(()=>{})}
@@ -89,12 +89,15 @@ export function PhotoMenu({db,id,names,onDone}:{db:SupabaseClient;id:string;name
  const used=new Set(names.map(x=>x.trim().toLowerCase()))
  const duplicate=rows.map(r=>{const key=r.name.trim().toLowerCase();if(used.has(key))return true;if(r.selected)used.add(key);return false})
  const chosen=rows.filter((r,i)=>r.selected&&!duplicate[i])
+ const categoryLabel=(value:string)=>categoryNames.find(c=>categoryKey(c)===categoryKey(value))||value.trim()||'Cardápio'
+ const groups=Array.from(new Set(rows.map(r=>categoryLabel(r.category)))).map(name=>({name,count:chosen.filter(r=>categoryLabel(r.category)===name).length,existing:categoryNames.some(c=>categoryKey(c)===categoryKey(name))}))
+ const options=Array.from(new Set([...categoryNames,...groups.map(g=>g.name)]))
  function edit(i:number,patch:Partial<Entry>){set(old=>old.map((r,j)=>i===j?{...r,...patch}:r))}
  async function save(){
   if(chosen.length>200||chosen.some(r=>!r.name.trim()||!/^\d{1,5}([.,]\d{1,2})?$/.test(r.price)||!(amount(r.price)>0))){warn('Revise os itens marcados. Use preços como 12,90 e até 200 produtos por vez.');return}
   work('Cadastrando…');warn('')
   try{
-   const {data,error}=await db.rpc('menu_import_photo',{shop_id:id,rows_json:chosen.map(r=>({...r,price:amount(r.price)}))})
+   const {data,error}=await db.rpc('menu_import_photo',{shop_id:id,rows_json:chosen.map(r=>({...r,category:categoryLabel(r.category),price:amount(r.price)}))})
    if(error)throw error
    set([]);read('');show(false);onDone(Number(data))
   }catch{warn('Não foi possível cadastrar. Confira os campos e sua conexão.')}finally{work('')}
@@ -110,13 +113,15 @@ export function PhotoMenu({db,id,names,onDone}:{db:SupabaseClient;id:string;name
  {preview&&<details open={!rows.length}><summary>Conferir imagem selecionada</summary><img src={preview} alt="Prévia da área de leitura" style={{width:'100%',maxHeight:460,objectFit:'contain',marginTop:8,borderRadius:12}}/></details>}
  {busy&&<p role="status">{busy}</p>}
  {raw&&<details><summary>Texto reconhecido</summary><pre style={{whiteSpace:'pre-wrap'}}>{raw}</pre></details>}
- {!!rows.length&&<><p>Confira preços e categorias antes de publicar. Nomes repetidos serão ignorados.</p>
+ {!!rows.length&&<><p>Confira a divisão abaixo. As novas categorias serão criadas automaticamente, e cada produto será cadastrado na categoria indicada. Nomes de produtos repetidos serão ignorados.</p>
+ <div style={{display:'flex',flexWrap:'wrap',gap:8,margin:'14px 0'}} aria-label="Categorias identificadas">{groups.map(g=><span key={g.name} style={{border:'1px solid #bfa98f80',padding:'8px 12px',borderRadius:12}}><b>{g.name}</b> · {g.count} {g.count===1?'item':'itens'}<small style={{display:'block'}}>{g.existing?'Categoria existente':g.name==='Cardápio'?'Sem seção identificada · revise':'Nova categoria'}</small></span>)}</div>
+ <datalist id={'ocr-categories-'+id}>{options.map(c=><option key={c} value={c}/>)}</datalist>
  {rows.map((r,i)=><div className="scan-row" key={i}>
  <label><input type="checkbox" checked={r.selected} onChange={e=>edit(i,{selected:e.target.checked})}/>{duplicate[i]?' Já existe':' Incluir'}</label>
  <input aria-label="Produto" value={r.name} maxLength={150} onChange={e=>edit(i,{name:e.target.value})}/>
  <input aria-label="Preço" inputMode="decimal" value={r.price} onChange={e=>edit(i,{price:e.target.value})}/>
- <input aria-label="Categoria" value={r.category} maxLength={80} onChange={e=>edit(i,{category:e.target.value})}/>
+ <label style={{gridColumn:"1/-1"}}>Categoria do produto<input aria-label="Categoria" list={"ocr-categories-"+id} value={r.category} maxLength={80} onChange={e=>edit(i,{category:e.target.value})}/></label>
  <input aria-label="Descrição" placeholder="Descrição opcional" value={r.description} onChange={e=>edit(i,{description:e.target.value})}/></div>)}</>}
- {error&&<p role="alert">{error}</p>}{!!rows.length&&<button className="btn primary full" style={{position:'sticky',bottom:0}} disabled={!!busy||!chosen.length} onClick={save}>Cadastrar {chosen.length} itens</button>}
+ {error&&<p role="alert">{error}</p>}{!!rows.length&&<button className="btn primary full" style={{position:'sticky',bottom:0}} disabled={!!busy||!chosen.length} onClick={save}>Cadastrar {chosen.length} itens em {groups.filter(g=>g.count>0).length} categorias</button>}
  </section></div>}</>
 }

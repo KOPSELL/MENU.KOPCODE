@@ -470,3 +470,58 @@ button,a,input,select,textarea{touch-action:manipulation}
   max-width: 560px;
   box-sizing: border-box;
 }
+
+
+/* Restaurant identity: use the saved accent instead of fixed orange colors. */
+.public-menu {
+  --orange: var(--accent, #d97736);
+  --menu-accent-soft: color-mix(in srgb, var(--accent, #d97736) 20%, #171412);
+  --menu-accent-light: color-mix(in srgb, var(--accent, #d97736) 65%, white);
+  --menu-accent-border: color-mix(in srgb, var(--accent, #d97736) 42%, #292522);
+}
+.public-menu .category-pills button.selected,
+.public-menu .add-product,
+.public-menu .cart-bar,
+.public-menu .btn.primary,
+.public-menu .checkout-modal .btn.primary {
+  background: var(--accent, #d97736);
+  border-color: var(--accent, #d97736);
+  color: var(--accent-ink, white);
+}
+.public-menu .btn.primary:hover,
+.public-menu .checkout-modal .btn.primary:hover {
+  background: color-mix(in srgb, var(--accent, #d97736) 88%, #808080);
+  color: var(--accent-ink, white);
+}
+.public-menu .eyebrow,
+.public-menu .public-product-info strong,
+.public-menu .public-top .brand-dot,
+.public-menu .public-top .brand-icon,
+.public-menu .public-product-img {
+  color: var(--menu-accent-light);
+}
+.public-menu .public-top .brand-icon,
+.public-menu .public-product-img,
+.public-menu .delivery-choice button.chosen {
+  background: var(--menu-accent-soft);
+}
+.public-menu .delivery-choice button.chosen {
+  border-color: var(--accent);
+  color: var(--menu-accent-light);
+}
+.public-menu .public-product,
+.public-menu .category-pills button:not(.selected),
+.public-menu .search-box,
+.public-menu .checkout-modal,
+.public-menu .checkout-modal input,
+.public-menu .checkout-modal textarea,
+.public-menu .checkout-items,
+.public-menu .checkout-items button,
+.public-menu .delivery-choice button:not(.chosen) {
+  border-color: var(--menu-accent-border);
+}
+.public-menu .add-product:disabled,
+.public-menu .btn.primary:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}

@@ -40,7 +40,7 @@ export function extractMenu(text:string){
  // Some menus put products from two columns on the same OCR line.
 // Split only after an explicit money value with cents when another value follows.
  const lines=text.split(/\r?\n/).flatMap(raw=>{
-  const prices=[...raw.matchAll(/(?:R\s*\$\s*|\$\s*|\s+)(\d{1,5})[,.]\s*\d{2}(?!\d)/gi)]
+  const prices=[...raw.matchAll(/(?:\bR\s*\$\s*|\$\s*|\s+)(\d{1,5})[,.]\s*\d{2}(?!\d)/gi)]
   if(prices.length<2)return [raw]
   const parts:string[]=[]
   let start=0
@@ -56,7 +56,7 @@ export function extractMenu(text:string){
   const next=lines.slice(index+1).find(x=>x.trim())?.trim()||''
   const line=raw.trim().replace(/\s+/g,' ').replace(/\bR\s*[S§]\s*(?=\d)/gi,'R$ ').replace(/(\d)[,·]\s*(\d{2})\s*$/,'$1,$2')
   if(!line||/^(?:cardápio|menu)\s*:?$|^(?:telefone|whats|pix|contato|www\.|@|tel:)/i.test(line))continue
-  const price=line.match(/(?:R\s*\$\s*|\$\s*|\s+|[.…:–-]{2,}|^)(\d{1,5})(?:[,.]\s*(\d{2}))?\s*$/i)
+  const price=line.match(/(?:\bR\s*\$\s*|\$\s*|\s+|[.…:–-]{2,}|^)(\d{1,5})(?:[,.]\s*(\d{2}))?\s*$/i)
   if(price){
    const name=(line.slice(0,price.index).replace(/[\s.$…:–—“”‘’"-]+$/,'').replace(/^[•*–-]\s*/,'')||pending).trim()
    if(!/[a-zÀ-ÿ]/i.test(name))continue

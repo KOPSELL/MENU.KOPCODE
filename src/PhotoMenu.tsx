@@ -56,10 +56,14 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
    ectx.filter='grayscale(1) '+(invert?'invert(1) ':'')+'contrast(1.28)';ectx.drawImage(crop,0,0)
    const run=async(input:HTMLCanvasElement,mode:typeof PSM[keyof typeof PSM])=>{
     await worker!.setParameters({tessedit_pageseg_mode:mode})
-    const {data}=await worker!.recognize(input)
+    const {data}=await worker!.recognize(input,{}, {blocks:true})
     attempt++
-    const items=extractMenu(data.text)
-    return {text:data.text,items,score:items.length*100+data.confidence}
+    const lines=(data.blocks||[]).flatMap(block=>block.paragraphs.flatMap(p=>p.lines))
+    const clean=lines.filter(line=>line.confidence>=65&&line.words.every(w=>w.confidence>=48||!/[\p{L}\d]/u.test(w.text))).map(line=>line.text.trim()).join('\n')
+    const items=extractMenu(clean,categoryNames)
+    const quality=lines.length?lines.reduce((sum,l)=>sum+l.confidence,0)/lines.length:0
+    const score=items.length?quality+Math.min(12,items.filter(i=>i.selected).length)*1.4:0
+    return {text:data.text,items,score,quality}
    }
    const layout=region==='all'?PSM.AUTO:PSM.SINGLE_BLOCK
    let best=await run(enhanced,layout)
@@ -73,8 +77,9 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
      halves.push(await run(half,PSM.SINGLE_BLOCK))
     }
     const combined=halves.flatMap(h=>h.items)
-    if(halves.every(h=>h.items.length>=2)&&combined.length>=best.items.length) best={text:halves.map(h=>h.text).join('\n'),items:combined,score:combined.length*100+Math.min(...halves.map(h=>h.score%100))}
-   }else if(best.items.length<3||best.score%100<85){
+    if(halves.every(h=>h.items.length>=2)&&halves.reduce((sum,h)=>sum+h.quality,0)/2>=best.quality-4&&combined.length>=best.items.length) best={text:halves.map(h=>h.text).join('\n'),items:combined,score:Math.min(...halves.map(h=>h.score)),quality:Math.min(...halves.map(h=>h.quality))}
+   }
+   if(best.items.length<3||best.quality<85){
     for(const [mode,input] of [[PSM.SPARSE_TEXT,enhanced],[PSM.SINGLE_BLOCK,crop]] as const){
      const candidate=await run(input,mode)
      if(candidate.score>best.score)best=candidate
@@ -113,7 +118,7 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
  {preview&&<details open={!rows.length}><summary>Conferir imagem selecionada</summary><img src={preview} alt="Prévia da área de leitura" style={{width:'100%',maxHeight:460,objectFit:'contain',marginTop:8,borderRadius:12}}/></details>}
  {busy&&<p role="status">{busy}</p>}
  {raw&&<details><summary>Texto reconhecido</summary><pre style={{whiteSpace:'pre-wrap'}}>{raw}</pre></details>}
- {!!rows.length&&<><p>Confira a divisão abaixo. As novas categorias serão criadas automaticamente, e cada produto será cadastrado na categoria indicada. Nomes de produtos repetidos serão ignorados.</p>
+ {!!rows.length&&<><p>Confira os nomes, preços e categorias. Itens com preço inteiro sem R$ começam desmarcados. As novas categorias serão criadas automaticamente, e cada produto será cadastrado na categoria indicada. Nomes de produtos repetidos serão ignorados.</p>
  <div style={{display:'flex',flexWrap:'wrap',gap:8,margin:'14px 0'}} aria-label="Categorias identificadas">{groups.map(g=><span key={g.name} style={{border:'1px solid #bfa98f80',padding:'8px 12px',borderRadius:12}}><b>{g.name}</b> · {g.count} {g.count===1?'item':'itens'}<small style={{display:'block'}}>{g.existing?'Categoria existente':g.name==='Cardápio'?'Sem seção identificada · revise':'Nova categoria'}</small></span>)}</div>
  <datalist id={'ocr-categories-'+id}>{options.map(c=><option key={c} value={c}/>)}</datalist>
  {rows.map((r,i)=><div className="scan-row" key={i}>

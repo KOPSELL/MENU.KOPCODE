@@ -1,0 +1,2 @@
+[functions.menu-billing]
+verify_jwt = false

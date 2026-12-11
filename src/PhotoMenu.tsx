@@ -42,20 +42,42 @@ export function PhotoMenu({db,id,names,onDone}:{db:SupabaseClient;id:string;name
    phase='ocr';work('Carregando leitor de português…')
    const {createWorker,PSM}=await import('tesseract.js')
    let attempt=1
-   worker=await createWorker('por',1,{logger:m=>{if(m.status==='recognizing text')work('Lendo foto · '+attempt+'/3 · '+Math.round(m.progress*100)+'%')}})
+   worker=await createWorker('por',1,{logger:m=>{if(m.status==='recognizing text')work('Lendo foto · etapa '+attempt+' · '+Math.round(m.progress*100)+'%')}})
    // Try different page layouts and a contrast-enhanced version if needed.
    const enhanced=document.createElement('canvas');enhanced.width=crop.width;enhanced.height=crop.height
    const ectx=enhanced.getContext('2d')!
-   ectx.filter='grayscale(1) contrast(1.28)';ectx.drawImage(crop,0,0)
-   let best={text:'',items:[] as Entry[],score:-1}
-   for(const [mode,input] of [[region==='all'?PSM.AUTO:PSM.SINGLE_BLOCK,crop],[PSM.SPARSE_TEXT,enhanced],[PSM.SINGLE_BLOCK,enhanced]] as const){
-    await worker.setParameters({tessedit_pageseg_mode:mode})
-    const {data}=await worker.recognize(input)
-    const parsed=extractMenu(data.text)
-    const score=parsed.length*100+data.confidence
-    if(score>best.score)best={text:data.text,items:parsed,score}
+   const sample=document.createElement('canvas');sample.width=32;sample.height=32
+   const small=sample.getContext('2d')!;small.drawImage(crop,0,0,32,32)
+   const px=small.getImageData(0,0,32,32).data
+   let dark=0
+   for(let k=0;k<px.length;k+=4)if((px[k]+px[k+1]+px[k+2])/3<112)dark++
+   const invert=dark>32*32*.58
+   ectx.filter='grayscale(1) '+(invert?'invert(1) ':'')+'contrast(1.28)';ectx.drawImage(crop,0,0)
+   const run=async(input:HTMLCanvasElement,mode:typeof PSM[keyof typeof PSM])=>{
+    await worker!.setParameters({tessedit_pageseg_mode:mode})
+    const {data}=await worker!.recognize(input)
     attempt++
-    if(parsed.length>=3&&data.confidence>=87&&mode!==PSM.SPARSE_TEXT)break
+    const items=extractMenu(data.text)
+    return {text:data.text,items,score:items.length*100+data.confidence}
+   }
+   const layout=region==='all'?PSM.AUTO:PSM.SINGLE_BLOCK
+   let best=await run(enhanced,layout)
+   const multiple=(best.text.split(/\r?\n/).filter(l=>(l.match(/\d+[,.]\s*\d{2}(?!\d)/g)||[]).length>1).length>=2)
+   if(region==='all'&&crop.width>crop.height*.8&&multiple){
+    const halves=[]
+    for(let side=0;side<2;side++){
+     const half=document.createElement('canvas'),middle=Math.floor(enhanced.width/2)
+     half.width=side?enhanced.width-middle:middle;half.height=enhanced.height
+     half.getContext('2d')!.drawImage(enhanced,side*middle,0,half.width,half.height,0,0,half.width,half.height)
+     halves.push(await run(half,PSM.SINGLE_BLOCK))
+    }
+    const combined=halves.flatMap(h=>h.items)
+    if(combined.length>=best.items.length) best={text:halves.map(h=>h.text).join('\n'),items:combined,score:combined.length*100+Math.min(...halves.map(h=>h.score%100))}
+   }else if(best.items.length<3||best.score%100<85){
+    for(const [mode,input] of [[PSM.SPARSE_TEXT,enhanced],[PSM.SINGLE_BLOCK,crop]] as const){
+     const candidate=await run(input,mode)
+     if(candidate.score>best.score)best=candidate
+    }
    }
    read(best.text);set(best.items)
    if(!best.items.length)warn(best.text.trim()?'Encontrei texto, mas não identifiquei produtos com preços. Selecione uma metade ou gire a foto e tente novamente.':'Não consegui identificar texto nesta foto. Tente girar ou usar uma imagem mais nítida.')

@@ -418,3 +418,13 @@ button,a,input,select,textarea{touch-action:manipulation}
 @media(max-width:900px){.landing .hero{grid-template-columns:minmax(0,1fr)}.food-demo{max-width:430px}}
 @media(max-width:560px){.food-stage{aspect-ratio:.94}.food-ticket{padding:12px}.food-tabs button{font-size:13px;padding:10px 12px}.landing .hero h1{font-size:39px}.scan-actions .btn{flex:1;padding:12px}.panel-head:has(+.product-admin-list)>.btn{width:100%}}
 @media(prefers-reduced-motion:reduce){.food-demo *{animation:none!important;transition:none!important}}
+
+.print-setup{padding:18px;margin:16px 0;border:1px solid #a78f7655;border-radius:18px;display:grid;gap:14px}
+.print-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.print-heading>div{flex:1 1 200px}.print-heading p,.print-setup p{margin:6px 0;line-height:1.55;font-size:14px}
+.print-guide{padding:14px;background:#a78f7612;border-radius:12px}.print-guide ol{margin:8px 0 0;padding-left:20px}.print-guide li{padding:6px 0;line-height:1.55}.print-guide a{display:inline-flex;margin:4px 0}
+.print-pair{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}.print-pair label{flex:1 1 220px;display:grid;gap:6px}.print-pair input{width:100%;font-size:16px}
+.print-setup details{padding:10px 0;border-top:1px solid #a78f7633}.print-setup summary{cursor:pointer;font-weight:650}.printing-notice{flex-wrap:wrap;gap:10px}.printing-notice>div{flex:1 1 180px}
+.wa-receipt{position:relative;z-index:5;margin:16px auto;padding:14px;border-radius:16px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;background:#174734;color:white;width:min(96%,620px)}
+.public-menu[data-business="coffee"] .food-float-layer span{filter:sepia(.2)}.public-menu[data-business="acai"] .food-float-layer span{filter:saturate(1.2)}
+.auth-form select,.settings-form select{width:100%;min-height:44px;font:inherit}
+@media(max-width:560px){.print-setup{padding:12px}.print-pair .btn{width:100%}.print-heading .availability{white-space:normal}}

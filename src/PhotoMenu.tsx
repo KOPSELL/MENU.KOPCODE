@@ -1,4 +1,6 @@
 import {useRef,useState} from 'react'
+import workerPath from 'tesseract.js/dist/worker.min.js?url'
+import corePath from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
 import {Camera,ImagePlus,X} from 'lucide-react'
 import {categoryKey,extractMenu,type Entry} from './extractMenu'
 import type {SupabaseClient} from '@supabase/supabase-js'
@@ -43,7 +45,9 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
    phase='ocr';work('Carregando leitor de português…')
    const {createWorker,PSM}=await import('tesseract.js')
    let attempt=1
-   worker=await createWorker('por',1,{logger:m=>{if(m.status==='recognizing text')work('Lendo foto · etapa '+attempt+' · '+Math.round(m.progress*100)+'%')}})
+   const startReader=(langPath?:string)=>createWorker('por',1,{workerPath,corePath,workerBlobURL:false,langPath,logger:m=>{if(m.status==='recognizing text')work('Lendo foto · etapa '+attempt+' · '+Math.round(m.progress*100)+'%')}})
+   try{worker=await startReader()}catch{worker=await startReader('https://tessdata.projectnaptha.com/4.0.0')}
+   phase='recognize'
    // Try different page layouts and a contrast-enhanced version if needed.
    const enhanced=document.createElement('canvas');enhanced.width=crop.width;enhanced.height=crop.height
    const ectx=enhanced.getContext('2d')!
@@ -58,12 +62,12 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
     await worker!.setParameters({tessedit_pageseg_mode:mode})
     const {data}=await worker!.recognize(input,{}, {blocks:true})
     attempt++
-    const lines=(data.blocks||[]).flatMap(block=>block.paragraphs.flatMap(p=>p.lines))
-    const clean=lines.filter(line=>line.confidence>=65&&line.words.every(w=>w.confidence>=48||!/[\p{L}\d]/u.test(w.text))).map(line=>line.text.trim()).join('\n')
-    const items=extractMenu(clean,categoryNames)
+    const lines=(data.blocks||[]).flatMap(block=>(block.paragraphs||[]).flatMap(p=>p.lines||[]))
+    const clean=lines.filter(line=>line.confidence>=65&&(line.words||[]).every(w=>w.confidence>=48||!/[\p{L}\d]/u.test(w.text))).map(line=>line.text.trim()).join('\n')
+    const items=extractMenu(lines.length?clean:data.text||'',categoryNames)
     const quality=lines.length?lines.reduce((sum,l)=>sum+l.confidence,0)/lines.length:0
     const score=items.length?quality+Math.min(12,items.filter(i=>i.selected).length)*1.4:0
-    return {text:data.text,items,score,quality}
+    return {text:data.text||clean,items,score,quality}
    }
    const layout=region==='all'?PSM.AUTO:PSM.SINGLE_BLOCK
    let best=await run(enhanced,layout)
@@ -74,20 +78,20 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
      const half=document.createElement('canvas'),middle=Math.floor(enhanced.width/2)
      half.width=side?enhanced.width-middle:middle;half.height=enhanced.height
      half.getContext('2d')!.drawImage(enhanced,side*middle,0,half.width,half.height,0,0,half.width,half.height)
-     halves.push(await run(half,PSM.SINGLE_BLOCK))
+     try{halves.push(await run(half,PSM.SINGLE_BLOCK))}catch{break}
     }
     const combined=halves.flatMap(h=>h.items)
-    if(halves.every(h=>h.items.length>=2)&&halves.reduce((sum,h)=>sum+h.quality,0)/2>=best.quality-4&&combined.length>=best.items.length) best={text:halves.map(h=>h.text).join('\n'),items:combined,score:Math.min(...halves.map(h=>h.score)),quality:Math.min(...halves.map(h=>h.quality))}
+    if(halves.length===2&&halves.every(h=>h.items.length>=2)&&halves.reduce((sum,h)=>sum+h.quality,0)/2>=best.quality-4&&combined.length>=best.items.length) best={text:halves.map(h=>h.text).join('\n'),items:combined,score:Math.min(...halves.map(h=>h.score)),quality:Math.min(...halves.map(h=>h.quality))}
    }
    if(best.items.length<3||best.quality<85){
     for(const [mode,input] of [[PSM.SPARSE_TEXT,enhanced],[PSM.SINGLE_BLOCK,crop]] as const){
-     const candidate=await run(input,mode)
-     if(candidate.score>best.score)best=candidate
+     const candidate=await run(input,mode).catch(()=>null)
+     if(candidate&&candidate.score>best.score)best=candidate
     }
    }
    read(best.text);set(best.items.map(item=>({...item,category:categoryNames.find(name=>categoryKey(name)===categoryKey(item.category))||item.category})).sort((a,b)=>a.category.localeCompare(b.category,'pt-BR')))
    if(!best.items.length)warn(best.text.trim()?'Encontrei texto, mas não identifiquei produtos com preços. Selecione uma metade ou gire a foto e tente novamente.':'Não consegui identificar texto nesta foto. Tente girar ou usar uma imagem mais nítida.')
-  }catch{warn(phase==='image'?'Não consegui abrir este arquivo. Confira se ele é uma imagem JPEG, JPG, PNG ou WebP válida.':'Não consegui iniciar ou concluir o reconhecimento. Verifique a conexão e use Ler novamente.')}
+  }catch(cause){const detail=cause instanceof Error?cause.message:String(cause);warn(phase==='image'?'Não consegui abrir este arquivo. Confira se ele é uma imagem JPEG, JPG, PNG ou WebP válida.':phase==='ocr'?'Falha ao carregar o leitor de português. '+detail:'O leitor falhou ao processar a foto. '+detail)}
   finally{dispose();work('');void worker?.terminate().catch(()=>{})}
  }
  const amount=(p:string)=>Number(p.replace(',','.'))

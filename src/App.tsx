@@ -1,4 +1,5 @@
 import {PhotoMenu} from './PhotoMenu'
+import {PrintTutorial} from './PrintTutorial'
 import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
@@ -183,7 +184,7 @@ async function sendThermal(port:Port,o:Order){
 function usePrintQueue(shopId:string|undefined,notify:(s:string)=>void){
  const [mode,setMode]=useState('off'),modeRef=useRef('off'),port=useRef<Port|null>(null),queue=useRef(Promise.resolve())
  const [token,setToken]=useState(''),tokenRef=useRef(''),[connection,setConnection]=useState('Não configurada'),[speed,setSpeed]=useState(9600),[connecting,setConnecting]=useState(false)
- const pending=useRef(new Map<string,Order>()),generation=useRef(0)
+ const pending=useRef(new Map<string,Order>()),generation=useRef(0),pairField=useRef<HTMLInputElement>(null)
  const address='http://127.0.0.1:17863'
  function switchMode(next:string){modeRef.current=next;setMode(next)}
  function configuredAt(){
@@ -278,11 +279,11 @@ function usePrintQueue(shopId:string|undefined,notify:(s:string)=>void){
   catch{notify('Não foi possível imprimir o teste.')}
  }
  const controls=<section className="print-setup"><div className="print-heading"><div><b>Impressão automática</b><p>Pedidos novos vão direto para a impressora configurada. Mantenha este painel aberto em um único computador.</p></div><span className={'availability '+(connection==='Conectada'?'yes':'no')}>{connection}</span></div>
- {mode==='off'&&<div className="print-guide"><b>Configure uma vez</b><ol><li>Instale a impressora no Windows e ajuste o tamanho do papel no driver.</li><li><a className="btn primary" href="/impressora/MenuKopcodePrinter.exe" download>Baixar conector para Windows</a> Salve em uma pasta permanente e abra o programa. O instalador é um aplicativo próprio ainda sem assinatura digital.</li><li>Escolha a impressora no conector, clique em Iniciar / salvar e copie o código.</li><li>Cole o código abaixo e permita a conexão local se o Chrome ou Edge perguntar. Ative “Iniciar automaticamente com o Windows” no conector se desejar.</li></ol></div>}
- {mode!=='serial'&&<div className="print-pair"><label>Código de pareamento<input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} placeholder="Cole o código do conector"/></label><button className="btn primary" disabled={connecting} onClick={()=>void connectLocal()}>{connecting?'Conectando…':mode==='local'?'Reconectar':'Conectar impressora'}</button></div>}
+ <PrintTutorial connected={connection==='Conectada'} onPair={()=>{if(!pairField.current){notify('A térmica serial já está configurada. Desative-a antes de vincular o conector Windows.');return}pairField.current?.scrollIntoView({behavior:'smooth',block:'center'});pairField.current?.focus({preventScroll:true})}} onTest={()=>void sample()}/>
+ {mode!=='serial'&&<div className="print-pair"><label>Código de pareamento<input ref={pairField} type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} placeholder="Cole o código do conector"/></label><button className="btn primary" disabled={connecting} onClick={()=>void connectLocal()}>{connecting?'Conectando…':mode==='local'?'Reconectar':'Conectar impressora'}</button></div>}
  {serial&&mode!=='local'&&<details><summary>Alternativa: térmica ESC/POS com porta serial</summary><p>Conecte a porta serial, selecione a velocidade do equipamento e permita o acesso uma vez. O navegador tenta reconectar à mesma porta ao reabrir.</p><select aria-label="Velocidade serial" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[9600,19200,38400,57600,115200].map(n=><option key={n}>{n}</option>)}</select><button className="btn outline" disabled={connecting} onClick={()=>void connectSerial()}>Conectar térmica</button></details>}
  {mode!=='off'&&<div className="print-pair"><button className="btn outline" onClick={()=>void sample()}>Enviar teste de impressão</button><button className="btn outline" onClick={off}>Desativar</button></div>}
- <details><summary>Como funciona e solução de problemas</summary><p>Use o conector no mesmo Windows em que está o navegador. Impressoras USB, Wi-Fi e rede funcionam quando têm driver instalado. O conector precisa estar aberto. Após a configuração, não aparece a janela de impressão. A confirmação indica envio ao spooler, confira papel e conexão física. Para pedidos anteriores à configuração, use a impressão manual. Se a conexão local for bloqueada, permita o acesso nas permissões do site.</p></details>
+ 
  </section>
  function discard(id:string){pending.current.delete(id)}
  return {controls,enqueue,mode,configuredAt,discard}

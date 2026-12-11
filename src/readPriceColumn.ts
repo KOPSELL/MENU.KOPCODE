@@ -35,7 +35,7 @@ export function readPriceColumn(lines:{words:Word[]}[],width:number,known:string
  const result:Entry[]=[]
  for(const [i,title] of titles.entries()){
   const price=prices[i],end=titles[i+1]?.y??Infinity
-  const body=parts.filter(p=>p.y>title.y+title.height*.45&&p.y<end-(titles[i+1]?.height??0)*.55&&p.confidence>=40&&((p.x<title.x+width*.18&&p.height<title.height*1.45)||variant.test(p.text))).map(p=>p.text)
+  const body=parts.filter(p=>p.y>title.y+title.height*.45&&p.y<end-(titles[i+1]?.height??0)*.55&&p.confidence>=40&&((p.x<title.x+width*.18&&p.height<title.height*1.45)||variant.test(p.text))).sort((a,b)=>Number(variant.test(a.text))-Number(variant.test(b.text))||a.y-b.y).map(p=>variant.test(p.text)?'· '+p.text:p.text)
   const match=price.text.match(money)!
   const heading=parts.filter(p=>p.y<title.y&&p.x<price.x&&((known.some(k=>categoryKey(k)===categoryKey(p.text)))||categoryKey(p.text)==='xis')).pop()
   const category=heading?.text||(/^xis\b/i.test(title.text)?'Xis':'Cardápio')

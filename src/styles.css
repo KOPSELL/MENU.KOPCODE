@@ -459,3 +459,14 @@ button,a,input,select,textarea{touch-action:manipulation}
 .print-setup .printer-troubleshoot{margin-top:12px;padding-bottom:0}.printer-troubleshoot>details{padding-left:10px;font-size:14px}
 @media(max-width:1000px){.printer-step-content{grid-template-columns:minmax(0,1fr)}.printer-visual{max-width:480px;width:100%;justify-self:center}}
 @media(max-width:560px){.printer-tutorial{padding:10px}.printer-tutorial-header .btn{width:100%}.printer-step-nav button small{display:none}.printer-step-nav button{padding:8px 3px}.printer-next .btn{padding:10px 9px;font-size:12px}.printer-visual{padding:10px}.printer-step-content{padding:8px 0;gap:12px}.printer-instructions li{font-size:14px}}
+
+
+/* Keep the floating cart centered at every viewport width. */
+.public-menu .cart-bar {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 560px;
+  box-sizing: border-box;
+}

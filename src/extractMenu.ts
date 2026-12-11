@@ -5,7 +5,7 @@ export function extractMenu(text:string){
  for(const raw of text.split(/\r?\n/)){
   const line=raw.trim().replace(/\s+/g,' ')
   if(!line||/^(cardápio|menu|telefone|whats|pix|contato|www\.|@|tel:)/i.test(line))continue
-  const price=line.match(/(?:R\s*\$\s*|\s+|[.…:–-]{2,}|^)(\d{1,5})(?:[,.]\s*(\d{2}))?\s*$/i)
+  const price=line.match(/(?:R\s*\$\s*|\$\s*|\s+|[.…:–-]{2,}|^)(\d{1,5})(?:[,.]\s*(\d{2}))?\s*$/i)
   if(price){
    const name=(line.slice(0,price.index).replace(/[\s.$…:–-]+$/,'').replace(/^[•*–-]\s*/,'')||pending).trim()
    if(!/[a-zÀ-ÿ]/i.test(name))continue

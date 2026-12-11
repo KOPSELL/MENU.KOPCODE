@@ -5,7 +5,7 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 
 export function PhotoMenu({db,id,names,onDone}:{db:SupabaseClient;id:string;names:string[];onDone:(n:number)=>void}){
  const [open,show]=useState(false),[rows,set]=useState<Entry[]>([]),[busy,work]=useState(''),[error,warn]=useState(''),[raw,read]=useState('')
- const [part,setPart]=useState<'all'|'left'|'right'>('all'),[angle,setAngle]=useState(0),[fileName,setFileName]=useState('')
+ const [part,setPart]=useState<'all'|'left'|'right'>('all'),[angle,setAngle]=useState(0),[fileName,setFileName]=useState(''),[preview,setPreview]=useState('')
  const source=useRef<File|null>(null)
  const camera=useRef<HTMLInputElement>(null),album=useRef<HTMLInputElement>(null)
  async function scan(file?:File,region=part,rotation=angle){
@@ -39,6 +39,7 @@ export function PhotoMenu({db,id,names,onDone}:{db:SupabaseClient;id:string;name
    crop.width=region==='all'?canvas.width:region==='left'?Math.ceil(canvas.width/2):canvas.width-offset
    crop.height=canvas.height
    crop.getContext('2d')!.drawImage(canvas,offset,0,crop.width,crop.height,0,0,crop.width,crop.height)
+   const thumb=document.createElement('canvas');thumb.width=Math.min(850,crop.width);thumb.height=Math.max(1,Math.round(crop.height*thumb.width/crop.width));thumb.getContext('2d')!.drawImage(crop,0,0,thumb.width,thumb.height);setPreview(thumb.toDataURL('image/jpeg',0.85))
    phase='ocr';work('Carregando leitor de português…')
    const {createWorker,PSM}=await import('tesseract.js')
    let attempt=1
@@ -63,7 +64,7 @@ export function PhotoMenu({db,id,names,onDone}:{db:SupabaseClient;id:string;name
    const layout=region==='all'?PSM.AUTO:PSM.SINGLE_BLOCK
    let best=await run(enhanced,layout)
    const multiple=(best.text.split(/\r?\n/).filter(l=>(l.match(/\d+[,.]\s*\d{2}(?!\d)/g)||[]).length>1).length>=2)
-   if(region==='all'&&crop.width>crop.height*.8&&multiple){
+   if(region==='all'&&crop.width>crop.height*.8&&(multiple||crop.width>crop.height*1.35)){
     const halves=[]
     for(let side=0;side<2;side++){
      const half=document.createElement('canvas'),middle=Math.floor(enhanced.width/2)
@@ -72,7 +73,7 @@ export function PhotoMenu({db,id,names,onDone}:{db:SupabaseClient;id:string;name
      halves.push(await run(half,PSM.SINGLE_BLOCK))
     }
     const combined=halves.flatMap(h=>h.items)
-    if(combined.length>=best.items.length) best={text:halves.map(h=>h.text).join('\n'),items:combined,score:combined.length*100+Math.min(...halves.map(h=>h.score%100))}
+    if(halves.every(h=>h.items.length>=2)&&combined.length>=best.items.length) best={text:halves.map(h=>h.text).join('\n'),items:combined,score:combined.length*100+Math.min(...halves.map(h=>h.score%100))}
    }else if(best.items.length<3||best.score%100<85){
     for(const [mode,input] of [[PSM.SPARSE_TEXT,enhanced],[PSM.SINGLE_BLOCK,crop]] as const){
      const candidate=await run(input,mode)
@@ -106,6 +107,7 @@ export function PhotoMenu({db,id,names,onDone}:{db:SupabaseClient;id:string;name
  <input hidden style={{display:'none'}} ref={album} type="file" accept="image/*,.jpg,.jpeg,.png,.webp" onChange={e=>{setPart('all');setAngle(0);void scan(e.target.files?.[0],'all',0);e.target.value=''}}/>
  <div className="scan-actions"><button className="btn primary" disabled={!!busy} onClick={()=>camera.current?.click()}><Camera size={18}/>Tirar foto</button><button className="btn outline" disabled={!!busy} onClick={()=>album.current?.click()}><ImagePlus size={18}/>Galeria</button></div>
  {fileName&&<div className="scan-actions"><small style={{width:'100%',overflowWrap:'anywhere'}}>Imagem: {fileName}</small><label style={{flex:'1'}}>Área de leitura<select aria-label="Área de leitura" disabled={!!busy} value={part} onChange={e=>setPart(e.target.value as typeof part)}><option value="all">Página inteira</option><option value="left">Metade esquerda</option><option value="right">Metade direita</option></select></label><label style={{flex:'1'}}>Rotação<select aria-label="Rotação" disabled={!!busy} value={angle} onChange={e=>setAngle(Number(e.target.value))}>{[0,90,180,270].map(n=><option key={n} value={n}>{n}°</option>)}</select></label><button className="btn outline full" disabled={!!busy} onClick={()=>void scan(source.current||undefined)}>Ler novamente</button></div>}
+ {preview&&<details open={!rows.length}><summary>Conferir imagem selecionada</summary><img src={preview} alt="Prévia da área de leitura" style={{width:'100%',maxHeight:460,objectFit:'contain',marginTop:8,borderRadius:12}}/></details>}
  {busy&&<p role="status">{busy}</p>}
  {raw&&<details><summary>Texto reconhecido</summary><pre style={{whiteSpace:'pre-wrap'}}>{raw}</pre></details>}
  {!!rows.length&&<><p>Confira preços e categorias antes de publicar. Nomes repetidos serão ignorados.</p>

@@ -1,7 +1,7 @@
 export type Entry={name:string;price:string;category:string;description:string;selected:boolean}
 export const categoryKey=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ')
 const headings:Record<string,string>={
- pizza:'Pizzas',pizzas:'Pizzas','pizza menu':'Pizzas','pizza flavors':'Pizzas','sabores de pizza':'Pizzas','sabores tradicionais':'Pizzas tradicionais','traditional pizzas':'Pizzas tradicionais','classic pizzas':'Pizzas tradicionais','special pizzas':'Pizzas especiais','specialty pizzas':'Pizzas especiais','sweet pizzas':'Pizzas doces','savory pizzas':'Pizzas salgadas',
+ xis:'Xis',pizza:'Pizzas',pizzas:'Pizzas','pizza menu':'Pizzas','pizza flavors':'Pizzas','sabores de pizza':'Pizzas','sabores tradicionais':'Pizzas tradicionais','traditional pizzas':'Pizzas tradicionais','classic pizzas':'Pizzas tradicionais','special pizzas':'Pizzas especiais','specialty pizzas':'Pizzas especiais','sweet pizzas':'Pizzas doces','savory pizzas':'Pizzas salgadas',
  drinks:'Bebidas',beverages:'Bebidas','soft drinks':'Refrigerantes',sodas:'Refrigerantes',bebidas:'Bebidas',refrigerantes:'Refrigerantes',sucos:'Sucos',juices:'Sucos',cocktails:'Drinks',cafes:'Cafés',coffee:'Cafés',coffees:'Cafés',
  burgers:'Hambúrgueres',hamburgers:'Hambúrgueres',hamburgueres:'Hambúrgueres',lanches:'Lanches',sandwiches:'Sanduíches',sanduiches:'Sanduíches',snacks:'Lanches',combos:'Combos',
  acai:'Açaí',acais:'Açaí','acai bowls':'Açaí',bowls:'Bowls',sorvetes:'Sorvetes','ice cream':'Sorvetes',gelatos:'Gelatos',milkshakes:'Milkshakes',vitaminas:'Vitaminas',smoothies:'Smoothies',
@@ -27,7 +27,7 @@ export function extractMenu(text:string,known:string[]=[]){
    pending=''
    if(!plausibleName(name)||/\d+[,.]\s*\d{2}/.test(name)||Number(price[1]+'.'+(price[2]||'0'))<=0)continue
    if(!price[2]&&!price[0].includes('$')&&/\b(?:rua|avenida|mesa|serve|codigo|pagina|cep)\b/i.test(name))continue
-   items.push({name,price:price[1]+','+(price[2]||'00'),category,description:'',selected:!!price[2]||price[0].includes('$')})
+   items.push({name,price:price[1]+','+(price[2]||'00'),category:category==='Cardápio'&&/^xis\b/i.test(name)?'Xis':category,description:'',selected:!!price[2]||price[0].includes('$')})
    continue
   }
   const section=sections.get(categoryKey(line.replace(/^[\s•*-]+|[\s:•*-]+$/g,'')))

@@ -2,6 +2,7 @@ import {useRef,useState} from 'react'
 import workerPath from 'tesseract.js/dist/worker.min.js?url'
 import corePath from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
 import {Camera,ImagePlus,X} from 'lucide-react'
+import {readPriceColumn} from './readPriceColumn'
 import {categoryKey,extractMenu,type Entry} from './extractMenu'
 import type {SupabaseClient} from '@supabase/supabase-js'
 
@@ -58,21 +59,41 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
    for(let k=0;k<px.length;k+=4)if((px[k]+px[k+1]+px[k+2])/3<112)dark++
    const invert=dark>32*32*.58
    ectx.filter='grayscale(1) '+(invert?'invert(1) ':'')+'contrast(1.28)';ectx.drawImage(crop,0,0)
+   // Colored panels may use light titles and dark ingredients on the same background.
+   const palette=new Map<number,number>()
+   for(let k=0;k<px.length;k+=4){
+    const [r,g,b]=[px[k],px[k+1],px[k+2]]
+    if(Math.max(r,g,b)-Math.min(r,g,b)<65)continue
+    const key=((r>>5)<<6)|((g>>5)<<3)|(b>>5)
+    palette.set(key,(palette.get(key)||0)+1)
+   }
+   const dominant=[...palette].sort((a,b)=>b[1]-a[1])[0]
+   if(dominant&&dominant[1]>130){
+    const key=dominant[0],r=((key>>6)*32)+16,g=(((key>>3)&7)*32)+16,b=((key&7)*32)+16
+    const pixels=crop.getContext('2d')!.getImageData(0,0,crop.width,crop.height)
+    for(let k=0;k<pixels.data.length;k+=4){
+     const distance=Math.max(Math.abs(pixels.data[k]-r),Math.abs(pixels.data[k+1]-g),Math.abs(pixels.data[k+2]-b))
+     const gray=255-Math.min(255,Math.max(0,distance-25)*3)
+     pixels.data[k]=pixels.data[k+1]=pixels.data[k+2]=gray
+    }
+    ectx.putImageData(pixels,0,0)
+   }
    const run=async(input:HTMLCanvasElement,mode:typeof PSM[keyof typeof PSM])=>{
     await worker!.setParameters({tessedit_pageseg_mode:mode})
     const {data}=await worker!.recognize(input,{}, {blocks:true})
     attempt++
     const lines=(data.blocks||[]).flatMap(block=>(block.paragraphs||[]).flatMap(p=>p.lines||[]))
     const clean=lines.filter(line=>line.confidence>=65&&(line.words||[]).every(w=>w.confidence>=48||!/[\p{L}\d]/u.test(w.text))).map(line=>line.text.trim()).join('\n')
-    const items=extractMenu(lines.length?clean:data.text||'',categoryNames)
+    const positioned=readPriceColumn(lines,input.width,categoryNames)
+    const items=positioned.length?positioned:extractMenu(lines.length?clean:data.text||'',categoryNames)
     const quality=lines.length?lines.reduce((sum,l)=>sum+l.confidence,0)/lines.length:0
-    const score=items.length?quality+Math.min(12,items.filter(i=>i.selected).length)*1.4:0
-    return {text:data.text||clean,items,score,quality}
+    const score=items.length?quality+(positioned.length?30:0)+Math.min(12,items.filter(i=>i.selected).length)*1.4:0
+    return {text:data.text||clean,items,score,quality,positioned:positioned.length>0}
    }
    const layout=region==='all'?PSM.AUTO:PSM.SINGLE_BLOCK
    let best=await run(enhanced,layout)
    const multiple=(best.text.split(/\r?\n/).filter(l=>(l.match(/\d+[,.]\s*\d{2}(?!\d)/g)||[]).length>1).length>=2)
-   if(region==='all'&&crop.width>crop.height*.8&&(multiple||crop.width>crop.height*1.35)){
+   if(!best.positioned&&region==='all'&&crop.width>crop.height*.8&&(multiple||crop.width>crop.height*1.35)){
     const halves=[]
     for(let side=0;side<2;side++){
      const half=document.createElement('canvas'),middle=Math.floor(enhanced.width/2)
@@ -81,9 +102,9 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
      try{halves.push(await run(half,PSM.SINGLE_BLOCK))}catch{break}
     }
     const combined=halves.flatMap(h=>h.items)
-    if(halves.length===2&&halves.every(h=>h.items.length>=2)&&halves.reduce((sum,h)=>sum+h.quality,0)/2>=best.quality-4&&combined.length>=best.items.length) best={text:halves.map(h=>h.text).join('\n'),items:combined,score:Math.min(...halves.map(h=>h.score)),quality:Math.min(...halves.map(h=>h.quality))}
+    if(halves.length===2&&halves.every(h=>h.items.length>=2)&&halves.reduce((sum,h)=>sum+h.quality,0)/2>=best.quality-4&&combined.length>=best.items.length) best={positioned:false,text:halves.map(h=>h.text).join('\n'),items:combined,score:Math.min(...halves.map(h=>h.score)),quality:Math.min(...halves.map(h=>h.quality))}
    }
-   if(best.items.length<3||best.quality<85){
+   if(!best.positioned||best.items.length<3||best.quality<85){
     for(const [mode,input] of [[PSM.SPARSE_TEXT,enhanced],[PSM.SINGLE_BLOCK,crop]] as const){
      const candidate=await run(input,mode).catch(()=>null)
      if(candidate&&candidate.score>best.score)best=candidate

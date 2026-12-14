@@ -524,8 +524,8 @@ function PublicMenu(){const [popularIds,setPopularIds]=useState<string[]>([]);co
  const availableNow=products.filter(p=>productShiftAllowed(p,categories,activeShifts))
  const drinkProducts=availableNow.filter(p=>isMenuDrink(p,categories))
  const foodProducts=availableNow.filter(p=>!isMenuDrink(p,categories))
- const rankedProducts=popularIds.map(id=>foodProducts.find(p=>p.id===id)).filter((p):p is Product=>!!p).slice(0,8)
- const suggestions=(foodProducts.length?foodProducts:availableNow).slice().sort((a,b)=>Number(!!b.featured)-Number(!!a.featured)).slice(0,8)
+ const rankedProducts=popularIds.map(id=>foodProducts.find(p=>p.id===id)).filter((p):p is Product=>!!p).slice(0,5)
+ const suggestions=(foodProducts.length?foodProducts:availableNow).slice().sort((a,b)=>Number(!!b.featured)-Number(!!a.featured)).slice(0,5)
  const featuredProducts=rankedProducts.length?rankedProducts:suggestions
  const categoryGroups=[...categories.map(c=>({id:c.id,name:c.name,items:visible.filter(p=>p.category_id===c.id)})),{id:'uncategorized',name:'Outros produtos',items:visible.filter(p=>!categories.some(c=>c.id===p.category_id))}].filter(g=>g.items.length)
  const discoveryCard=(p:Product,rank?:number)=><article className="discovery-card" key={p.id}>{rank!==undefined&&<span className="discovery-rank">#{rank+1} mais pedido</span>}<div className="discovery-photo">{p.image_url?<img loading="lazy" decoding="async" alt={p.name} src={p.image_url}/>:<Utensils size={32}/>}</div><div className="discovery-info"><h3>{p.name}</h3><div className="discovery-bottom"><strong>{money(Number(p.price))}</strong><button type="button" className="add-product" aria-label={'Adicionar '+p.name} disabled={!restaurantAcceptsOrders(shop)} onClick={()=>add(p)}><Plus size={19}/></button></div></div></article>

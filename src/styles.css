@@ -682,3 +682,20 @@ button,a,input,select,textarea{touch-action:manipulation}
  .public-menu .store-identity h1{font-size:20px}
  .public-menu .public-top{padding-inline:10px}
 }
+
+/* Product photo viewer: full image, independent of ordering and opening hours. */
+.public-menu .menu-photo-trigger{position:relative;display:block;width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;background:transparent;color:#fff;cursor:zoom-in;overflow:hidden}
+.public-menu .menu-photo-trigger:focus-visible{outline:3px solid var(--accent,#d97736);outline-offset:-3px}
+.public-menu .menu-photo-trigger img{display:block;width:100%;height:100%;object-fit:cover}
+.public-menu .menu-photo-trigger .menu-photo-zoom-icon{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:24px;height:24px;background:#101010bb;color:#fff;border:1px solid #ffffff55;border-radius:50%;pointer-events:none}
+.public-menu .discovery-rank{z-index:1;pointer-events:none}
+.public-menu .menu-photo-dialog{position:fixed;inset:0;margin:auto;width:min(940px,calc(100% - 24px));max-width:none;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding:0;border:1px solid #ffffff30;border-radius:18px;background:#151515;color:#fff;overflow:auto;box-shadow:0 20px 80px #0009}
+.public-menu .menu-photo-dialog::backdrop{background:#000d}
+.public-menu .menu-photo-dialog[open]{animation:menu-photo-enter .18s ease-out both}
+.public-menu .menu-photo-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px}
+.public-menu .menu-photo-header h2{font-size:clamp(16px,4.2vw,22px);line-height:1.25;margin:0;min-width:0;overflow-wrap:anywhere;color:#fff}
+.public-menu .menu-photo-close{width:44px;height:44px;flex:0 0 44px;border-radius:50%;border:1px solid #ffffff40;background:#292929;color:#fff;display:grid;place-items:center;cursor:pointer}
+.public-menu .menu-photo-large{display:block;width:100%;height:auto;max-height:calc(100vh - 118px);max-height:calc(100dvh - 118px);object-fit:contain;background:#0d0d0d}
+.public-menu .menu-photo-footer{margin:0;padding:10px 14px;text-align:center;color:#ddd;font-size:12px}
+@keyframes menu-photo-enter{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.public-menu .menu-photo-dialog[open]{animation:none}}

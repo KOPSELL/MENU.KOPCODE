@@ -6,6 +6,54 @@ import {readPriceColumn} from './readPriceColumn'
 import {categoryKey,extractMenu,type Entry} from './extractMenu'
 import type {SupabaseClient} from '@supabase/supabase-js'
 
+
+// Extract horizontal light label bands from photographed menus with busy backgrounds.
+// Preserve the original lettering; normalize only the background outside the label.
+function labelSheet(input:HTMLCanvasElement):HTMLCanvasElement|null{
+ const w=input.width,h=input.height,ctx=input.getContext('2d')!
+ const {data}=ctx.getImageData(0,0,w,h)
+ const stride=Math.max(2,Math.floor(w/420)),dy=Math.max(2,Math.floor(h/1200))
+ const bands:{top:number;bottom:number;left:number;right:number}[]=[]
+ let current:{top:number;bottom:number;left:number;right:number}|null=null
+ for(let y=0;y<h;y+=dy){
+  let count=0,left=w,right=0
+  for(let x=0;x<w;x+=stride){
+   const k=(y*w+x)*4,r=data[k],g=data[k+1],b=data[k+2]
+   if((r+g+b)/3>=190&&Math.max(r,g,b)-Math.min(r,g,b)<=88&&Math.min(r,g,b)>=140){count++;left=Math.min(left,x);right=Math.max(right,x)}
+  }
+  const found=count*stride>=w*.19&&right-left>=w*.25
+  if(found){
+   if(current&&y-current.bottom<=dy*4){current.bottom=y;current.left=Math.min(current.left,left);current.right=Math.max(current.right,right)}
+   else{if(current)bands.push(current);current={top:y,bottom:y,left,right}}
+  }else if(current&&y-current.bottom>dy*4){bands.push(current);current=null}
+ }
+ if(current)bands.push(current)
+ const usable=bands.filter(b=>b.bottom-b.top>=Math.max(8,h*.003)&&b.bottom-b.top<h*.095&&b.right-b.left>w*.25)
+ if(usable.length<3||usable.length>48)return null
+ const pieces=usable.map(b=>{const pad=Math.max(3,Math.round((b.bottom-b.top)*.06));return {x:Math.max(0,b.left-pad),y:Math.max(0,b.top-pad),w:Math.min(w,b.right+pad)-Math.max(0,b.left-pad),h:Math.min(h,b.bottom+pad+dy)-Math.max(0,b.top-pad)}})
+ const sheet=document.createElement('canvas'),gap=24
+ sheet.width=Math.min(2200,Math.max(...pieces.map(p=>p.w))+gap*2)
+ const ratio=Math.min(1,(sheet.width-gap*2)/Math.max(...pieces.map(p=>p.w)))
+ sheet.height=Math.ceil(pieces.reduce((n,p)=>n+Math.ceil(p.h*ratio)+gap, gap))
+ if(sheet.height>6000)return null
+ const out=sheet.getContext('2d')!;out.fillStyle='white';out.fillRect(0,0,sheet.width,sheet.height)
+ out.filter='grayscale(1) contrast(1.22)'
+ let y=gap
+ for(const p of pieces){out.drawImage(input,p.x,p.y,p.w,p.h,gap,y,p.w*ratio,p.h*ratio);y+=Math.ceil(p.h*ratio)+gap}
+ return sheet
+}
+const entryKey=(entry:Entry)=>categoryKey(entry.name).replace(/\bde\b/g,'').replace(/[^\p{L}\p{N}]/gu,'')
+function uniqueEntries(items:Entry[]){
+ const result=new Map<string,Entry>()
+ for(const item of items){
+  const key=entryKey(item)
+  if(!key)continue
+  const old=result.get(key)
+  if(!old||(!old.selected&&item.selected)||(!old.description&&item.description&&item.price===old.price))result.set(key,item)
+ }
+ return [...result.values()]
+}
+
 export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;id:string;names:string[];categoryNames:string[];onDone:(n:number)=>void}){
  const [open,show]=useState(false),[rows,set]=useState<Entry[]>([]),[busy,work]=useState(''),[error,warn]=useState(''),[raw,read]=useState('')
  const [part,setPart]=useState<'all'|'left'|'right'>('all'),[angle,setAngle]=useState(0),[fileName,setFileName]=useState(''),[preview,setPreview]=useState('')
@@ -94,20 +142,37 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
     }
     ectx.putImageData(pixels,0,0)
    }
+   const candidates:{text:string;items:Entry[];score:number;quality:number;positioned:boolean}[]=[]
    const run=async(input:HTMLCanvasElement,mode:typeof PSM[keyof typeof PSM])=>{
-    await worker!.setParameters({tessedit_pageseg_mode:mode})
+    await worker!.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'})
     const {data}=await worker!.recognize(input,{}, {blocks:true})
     attempt++
     const lines=(data.blocks||[]).flatMap(block=>(block.paragraphs||[]).flatMap(p=>p.lines||[]))
-    const clean=lines.filter(line=>line.confidence>=65&&(line.words||[]).every(w=>w.confidence>=48||!/[\p{L}\d]/u.test(w.text))).map(line=>line.text.trim()).join('\n')
+    // Never discard an entire product just because one word has low confidence.
+    const rawText=data.text||lines.map(l=>l.text).join('\n')
+    const clean=lines.map(l=>l.text.trim()).filter(Boolean).join('\n')
     const positioned=readPriceColumn(lines,input.width,categoryNames)
-    const items=positioned.length?positioned:extractMenu(lines.length?clean:data.text||'',categoryNames)
+    const parsed=uniqueEntries(extractMenu(clean||rawText,categoryNames))
+    const full=uniqueEntries(extractMenu(rawText,categoryNames))
     const quality=lines.length?lines.reduce((sum,l)=>sum+l.confidence,0)/lines.length:0
-    const score=items.length?quality+(positioned.length?30:0)+Math.min(12,items.filter(i=>i.selected).length)*1.4:0
-    return {text:data.text||clean,items,score,quality,positioned:positioned.length>0}
+    const scoreItems=(items:Entry[])=>items.filter(i=>i.selected).length*18+items.length*5+quality*.15
+    const choices=[{items:parsed,positioned:false},{items:full,positioned:false},{items:uniqueEntries(positioned),positioned:true}].filter(c=>c.items.length)
+    choices.sort((a,b)=>scoreItems(b.items)-scoreItems(a.items))
+    const winner=choices[0]||{items:[],positioned:false}
+    const result={...winner,text:rawText,score:scoreItems(winner.items),quality}
+    candidates.push(result)
+    return result
    }
    const layout=region==='all'?PSM.AUTO:PSM.SINGLE_BLOCK
-   let best=await run(enhanced,layout)
+   let best=await run(crop,layout)
+   const alternate=await run(enhanced,PSM.SPARSE_TEXT).catch(()=>null)
+   if(alternate&&alternate.score>best.score)best=alternate
+   const labels=labelSheet(crop)
+   if(labels){
+    work('Lendo etiquetas e preços separadamente…')
+    const candidate=await run(labels,PSM.SINGLE_BLOCK).catch(()=>null)
+    if(candidate&&candidate.score>best.score)best=candidate
+   }
    if(panel&&region==='all'){
     // Read the two columns independently, retaining their original coordinates.
     const {top,bottom,left,right}=panel
@@ -125,8 +190,8 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
       }
      }
      const items=readPriceColumn(lines,enhanced.width,categoryNames)
-     if(items.length>=Math.max(2,best.items.length-1)&&items.every(i=>i.description&&i.name)&&items.filter(i=>i.selected).length>=items.length*.8){
-      best={items,text:lines.map(l=>l.text).join('\n'),score:150,quality:90,positioned:true}
+     if(items.length>=Math.max(2,best.items.length)&&items.every(i=>i.description&&i.name)&&items.filter(i=>i.selected).length>=items.length*.8){
+      best={items,text:lines.map(l=>l.text).join('\n'),score:items.filter(i=>i.selected).length*18+items.length*5+13.5,quality:90,positioned:true}
      }
     }catch{/* Keep the full-page reading if a column cannot be read. */}
    }
@@ -143,11 +208,30 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
     if(halves.length===2&&halves.every(h=>h.items.length>=2)&&halves.reduce((sum,h)=>sum+h.quality,0)/2>=best.quality-4&&combined.length>=best.items.length) best={positioned:false,text:halves.map(h=>h.text).join('\n'),items:combined,score:Math.min(...halves.map(h=>h.score)),quality:Math.min(...halves.map(h=>h.quality))}
    }
    if(!best.positioned||best.items.length<3||best.quality<85){
-    for(const [mode,input] of [[PSM.SPARSE_TEXT,enhanced],[PSM.SINGLE_BLOCK,crop]] as const){
+    for(const [mode,input] of [[PSM.SPARSE_TEXT,crop],[PSM.SINGLE_BLOCK,crop]] as const){
      const candidate=await run(input,mode).catch(()=>null)
      if(candidate&&candidate.score>best.score)best=candidate
     }
    }
+   // Preserve additional independently recovered items for manual review,
+   // rather than silently losing a row when another reading is chosen.
+   const recovered=uniqueEntries(best.items)
+   const keys=new Set(recovered.map(entryKey))
+   const extra=new Map<string,{entry:Entry;hits:number}>()
+   for(const pass of candidates){
+    for(const item of uniqueEntries(pass.items)){
+     const key=entryKey(item)
+     if(keys.has(key)||!item.selected)continue
+     const old=extra.get(key)
+     extra.set(key,{entry:item,hits:(old?.hits||0)+1})
+    }
+   }
+   for(const {entry} of extra.values()){
+    if(recovered.length>=200)break
+    // Single-pass additions are visible but not automatically selected.
+    recovered.push({...entry,selected:false,description:entry.description})
+   }
+   best={...best,items:recovered}
    read(best.text);set(best.items.map(item=>({...item,category:categoryNames.find(name=>categoryKey(name)===categoryKey(item.category))||item.category})).sort((a,b)=>a.category.localeCompare(b.category,'pt-BR')))
    if(!best.items.length)warn(best.text.trim()?'Encontrei texto, mas não identifiquei produtos com preços. Selecione uma metade ou gire a foto e tente novamente.':'Não consegui identificar texto nesta foto. Tente girar ou usar uma imagem mais nítida.')
   }catch(cause){const detail=cause instanceof Error?cause.message:String(cause);warn(phase==='image'?'Não consegui abrir este arquivo. Confira se ele é uma imagem JPEG, JPG, PNG ou WebP válida.':phase==='ocr'?'Falha ao carregar o leitor de português. '+detail:'O leitor falhou ao processar a foto. '+detail)}
@@ -181,7 +265,7 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
  {preview&&<details open={!rows.length}><summary>Conferir imagem selecionada</summary><img src={preview} alt="Prévia da área de leitura" style={{width:'100%',maxHeight:460,objectFit:'contain',marginTop:8,borderRadius:12}}/></details>}
  {busy&&<p role="status">{busy}</p>}
  {raw&&<details><summary>Texto reconhecido</summary><pre style={{whiteSpace:'pre-wrap'}}>{raw}</pre></details>}
- {!!rows.length&&<><p>Confira os nomes, preços e categorias. Itens com preço inteiro sem R$ começam desmarcados. As novas categorias serão criadas automaticamente, e cada produto será cadastrado na categoria indicada. Nomes de produtos repetidos serão ignorados.</p>
+ {!!rows.length&&<><h3 style={{margin:'16px 0 6px'}}>{rows.length} itens encontrados · {chosen.length} selecionados</h3><div className="scan-actions"><button type="button" className="btn outline small" disabled={!!busy} onClick={()=>set(old=>old.map(r=>({...r,selected:true})))}>Selecionar todos</button><button type="button" className="btn outline small" disabled={!!busy} onClick={()=>set(old=>old.map(r=>({...r,selected:false})))}>Desmarcar todos</button></div><p>Confira os nomes, preços e categorias. Itens incertos ou encontrados apenas em leituras alternativas começam desmarcados. Confira também esses itens. As novas categorias serão criadas automaticamente, e cada produto será cadastrado na categoria indicada. Nomes de produtos repetidos serão ignorados.</p>
  <div style={{display:'flex',flexWrap:'wrap',gap:8,margin:'14px 0'}} aria-label="Categorias identificadas">{groups.map(g=><span key={g.name} style={{border:'1px solid #bfa98f80',padding:'8px 12px',borderRadius:12}}><b>{g.name}</b> · {g.count} {g.count===1?'item':'itens'}<small style={{display:'block'}}>{g.existing?'Categoria existente':g.name==='Cardápio'?'Sem seção identificada · revise':'Nova categoria'}</small></span>)}</div>
  <datalist id={'ocr-categories-'+id}>{options.map(c=><option key={c} value={c}/>)}</datalist>
  {rows.map((r,i)=><div className="scan-row" key={i}>
@@ -191,6 +275,7 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
  <input aria-label="Preço" inputMode="decimal" value={r.price} onChange={e=>edit(i,{price:e.target.value})}/>
  <label style={{gridColumn:"1/-1"}}>Categoria do produto<input aria-label="Categoria" list={"ocr-categories-"+id} value={r.category} maxLength={80} onChange={e=>edit(i,{category:e.target.value})}/></label>
  <input aria-label="Descrição" placeholder="Descrição opcional" value={r.description} onChange={e=>edit(i,{description:e.target.value})}/></div>)}</>}
+ <button type="button" className="btn outline full" disabled={!!busy} onClick={()=>set(old=>[...old,{name:'',price:'',category:old[old.length-1]?.category||'Cardápio',description:'',selected:true}])}>+ Adicionar produto que faltou</button>
  {error&&<p role="alert">{error}</p>}{!!rows.length&&<button className="btn primary full" style={{position:'sticky',bottom:0}} disabled={!!busy||!chosen.length} onClick={save}>Cadastrar {chosen.length} itens em {groups.filter(g=>g.count>0).length} {groups.filter(g=>g.count>0).length===1?'categoria':'categorias'}</button>}
  </section></div>}</>
 }

@@ -9,38 +9,82 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 
 // Extract horizontal light label bands from photographed menus with busy backgrounds.
 // Preserve the original lettering; normalize only the background outside the label.
-function labelSheet(input:HTMLCanvasElement):HTMLCanvasElement|null{
- const w=input.width,h=input.height,ctx=input.getContext('2d')!
+function labelSheet(input:HTMLCanvasElement):{canvas:HTMLCanvasElement;count:number}|null{
+ const scale=Math.min(1,900/input.width,1600/input.height)
+ const sample=document.createElement('canvas')
+ sample.width=Math.max(1,Math.round(input.width*scale));sample.height=Math.max(1,Math.round(input.height*scale))
+ const w=sample.width,h=sample.height,ctx=sample.getContext('2d')!
+ ctx.drawImage(input,0,0,w,h)
  const {data}=ctx.getImageData(0,0,w,h)
- const stride=Math.max(2,Math.floor(w/420)),dy=Math.max(2,Math.floor(h/1200))
- const bands:{top:number;bottom:number;left:number;right:number}[]=[]
- let current:{top:number;bottom:number;left:number;right:number}|null=null
- for(let y=0;y<h;y+=dy){
-  let count=0,left=w,right=0
-  for(let x=0;x<w;x+=stride){
-   const k=(y*w+x)*4,r=data[k],g=data[k+1],b=data[k+2]
-   if((r+g+b)/3>=190&&Math.max(r,g,b)-Math.min(r,g,b)<=88&&Math.min(r,g,b)>=140){count++;left=Math.min(left,x);right=Math.max(right,x)}
+ type Box={x:number;y:number;w:number;h:number;inverted:boolean}
+ const boxes:Box[]=[]
+ // Join background pixels across the letters, then locate complete rectangular labels.
+ // Process white/cream and black labels independently so both sweet and savory rows survive.
+ for(const inverted of [false,true]){
+  const mask=new Uint8Array(w*h)
+  for(let k=0;k<mask.length;k++){
+   const r=data[k*4],g=data[k*4+1],b=data[k*4+2],max=Math.max(r,g,b),min=Math.min(r,g,b)
+   mask[k]=Number(inverted?max<=48&&max-min<=20:(r+g+b)/3>=190&&max-min<=88&&min>=140)
   }
-  const found=count*stride>=w*.19&&right-left>=w*.25
-  if(found){
-   if(current&&y-current.bottom<=dy*4){current.bottom=y;current.left=Math.min(current.left,left);current.right=Math.max(current.right,right)}
-   else{if(current)bands.push(current);current={top:y,bottom:y,left,right}}
-  }else if(current&&y-current.bottom>dy*4){bands.push(current);current=null}
+  const bridge=Math.max(3,Math.round(w*.06)),vertical=Math.max(2,Math.round(h*.0025))
+  for(let y=0;y<h;y++){
+   let prev=-1
+   for(let x=0;x<w;x++)if(mask[y*w+x]){
+    if(prev>=0&&x-prev<=bridge+1)mask.fill(1,y*w+prev,y*w+x)
+    prev=x
+   }
+  }
+  for(let x=0;x<w;x++){
+   let prev=-1
+   for(let y=0;y<h;y++)if(mask[y*w+x]){
+    if(prev>=0&&y-prev<=vertical+1)for(let yy=prev+1;yy<y;yy++)mask[yy*w+x]=1
+    prev=y
+   }
+  }
+  const queue=new Int32Array(w*h)
+  for(let start=0;start<mask.length;start++){
+   if(!mask[start])continue
+   let head=0,tail=1,minX=w,maxX=0,minY=h,maxY=0
+   queue[0]=start;mask[start]=0
+   const visit=(k:number)=>{if(mask[k]){mask[k]=0;queue[tail++]=k}}
+   while(head<tail){
+    const k=queue[head++],x=k%w,y=Math.floor(k/w)
+    minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)
+    if(x>0)visit(k-1);if(x<w-1)visit(k+1);if(y>0)visit(k-w);if(y<h-1)visit(k+w)
+   }
+   const bw=maxX-minX+1,bh=maxY-minY+1
+   if(bw>w*.23&&bh>Math.max(10,h*.0075)&&bh<h*.095&&tail>bw*bh*.65&&bw>bh*2.4)boxes.push({x:minX,y:minY,w:bw,h:bh,inverted})
+  }
  }
- if(current)bands.push(current)
- const usable=bands.filter(b=>b.bottom-b.top>=Math.max(8,h*.003)&&b.bottom-b.top<h*.095&&b.right-b.left>w*.25)
- if(usable.length<3||usable.length>48)return null
- const pieces=usable.map(b=>{const pad=Math.max(3,Math.round((b.bottom-b.top)*.06));return {x:Math.max(0,b.left-pad),y:Math.max(0,b.top-pad),w:Math.min(w,b.right+pad)-Math.max(0,b.left-pad),h:Math.min(h,b.bottom+pad+dy)-Math.max(0,b.top-pad)}})
- const sheet=document.createElement('canvas'),gap=24
- sheet.width=Math.min(2200,Math.max(...pieces.map(p=>p.w))+gap*2)
- const ratio=Math.min(1,(sheet.width-gap*2)/Math.max(...pieces.map(p=>p.w)))
- sheet.height=Math.ceil(pieces.reduce((n,p)=>n+Math.ceil(p.h*ratio)+gap, gap))
- if(sheet.height>6000)return null
+ const kept:Box[]=[]
+ for(const box of boxes.sort((a,b)=>b.w*b.h-a.w*a.h)){
+  if(kept.some(k=>Math.max(0,Math.min(box.x+box.w,k.x+k.w)-Math.max(box.x,k.x))*Math.max(0,Math.min(box.y+box.h,k.y+k.h)-Math.max(box.y,k.y))>box.w*box.h*.6))continue
+  kept.push(box)
+ }
+ if(kept.length<4||kept.length>48)return null
+ kept.sort((a,b)=>a.y-b.y||a.x-b.x)
+ const gap=40,ratio=Math.min(2,2000/Math.max(...kept.map(b=>b.w)))
+ const pieces=kept.map(b=>{const ix=Math.max(2,Math.round(w*.004)),iy=Math.max(2,Math.round(h*.0018));return {...b,x:b.x+ix,y:b.y+iy,w:b.w-2*ix,h:b.h-2*iy}})
+ const sheet=document.createElement('canvas')
+ sheet.width=Math.ceil(Math.max(...pieces.map(p=>p.w*ratio)))+gap*2
+ sheet.height=pieces.reduce((n,p)=>n+Math.ceil(p.h*ratio)+gap,gap)
+ if(sheet.height>7500)return null
  const out=sheet.getContext('2d')!;out.fillStyle='white';out.fillRect(0,0,sheet.width,sheet.height)
- out.filter='grayscale(1) contrast(1.22)'
  let y=gap
- for(const p of pieces){out.drawImage(input,p.x,p.y,p.w,p.h,gap,y,p.w*ratio,p.h*ratio);y+=Math.ceil(p.h*ratio)+gap}
- return sheet
+ for(const p of pieces){
+  const row=document.createElement('canvas');row.width=Math.ceil(p.w*ratio);row.height=Math.ceil(p.h*ratio)
+  const rc=row.getContext('2d')!
+  rc.drawImage(input,p.x*input.width/w,p.y*input.height/h,p.w*input.width/w,p.h*input.height/h,0,0,row.width,row.height)
+  const px=rc.getImageData(0,0,row.width,row.height)
+  for(let k=0;k<px.data.length;k+=4){
+   let gray=px.data[k]*.299+px.data[k+1]*.587+px.data[k+2]*.114
+   if(p.inverted)gray=255-gray
+   const value=Math.max(0,Math.min(255,(gray-80)*2.55))
+   px.data[k]=px.data[k+1]=px.data[k+2]=value
+  }
+  rc.putImageData(px,0,0);out.drawImage(row,gap,y);y+=row.height+gap
+ }
+ return {canvas:sheet,count:kept.length}
 }
 const entryKey=(entry:Entry)=>categoryKey(entry.name).replace(/\bde\b/g,'').replace(/[^\p{L}\p{N}]/gu,'')
 function uniqueEntries(items:Entry[]){
@@ -143,7 +187,7 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
     ectx.putImageData(pixels,0,0)
    }
    const candidates:{text:string;items:Entry[];score:number;quality:number;positioned:boolean}[]=[]
-   const run=async(input:HTMLCanvasElement,mode:typeof PSM[keyof typeof PSM])=>{
+   const run=async(input:HTMLCanvasElement,mode:typeof PSM[keyof typeof PSM],labelsOnly=false)=>{
     await worker!.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'})
     const {data}=await worker!.recognize(input,{}, {blocks:true})
     attempt++
@@ -151,7 +195,7 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
     // Never discard an entire product just because one word has low confidence.
     const rawText=data.text||lines.map(l=>l.text).join('\n')
     const clean=lines.map(l=>l.text.trim()).filter(Boolean).join('\n')
-    const positioned=readPriceColumn(lines,input.width,categoryNames)
+    const positioned=labelsOnly?[]:readPriceColumn(lines,input.width,categoryNames)
     const parsed=uniqueEntries(extractMenu(clean||rawText,categoryNames))
     const full=uniqueEntries(extractMenu(rawText,categoryNames))
     const quality=lines.length?lines.reduce((sum,l)=>sum+l.confidence,0)/lines.length:0
@@ -167,13 +211,18 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
    let best=await run(crop,layout)
    const alternate=await run(enhanced,PSM.SPARSE_TEXT).catch(()=>null)
    if(alternate&&alternate.score>best.score)best=alternate
+   let structured=false
    const labels=labelSheet(crop)
    if(labels){
-    work('Lendo etiquetas e preços separadamente…')
-    const candidate=await run(labels,PSM.SINGLE_BLOCK).catch(()=>null)
-    if(candidate&&candidate.score>best.score)best=candidate
+    work('Lendo etiquetas claras e escuras separadamente…')
+    const candidate=await run(labels.canvas,PSM.SINGLE_BLOCK,true).catch(()=>null)
+    if(candidate){
+     const count=candidate.items.filter(i=>i.selected).length
+     structured=count>=4&&count>=labels.count*.7&&candidate.quality>=65
+     if(structured||candidate.score>best.score)best=candidate
+    }
    }
-   if(panel&&region==='all'){
+   if(!structured&&panel&&region==='all'){
     // Read the two columns independently, retaining their original coordinates.
     const {top,bottom,left,right}=panel
     const w=right-left,mid=Math.round(left+w*.68),inset=Math.round(w*.024)
@@ -196,7 +245,7 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
     }catch{/* Keep the full-page reading if a column cannot be read. */}
    }
    const multiple=(best.text.split(/\r?\n/).filter(l=>(l.match(/\d+[,.]\s*\d{2}(?!\d)/g)||[]).length>1).length>=2)
-   if(!best.positioned&&region==='all'&&crop.width>crop.height*.8&&(multiple||crop.width>crop.height*1.35)){
+   if(!structured&&!best.positioned&&region==='all'&&crop.width>crop.height*.8&&(multiple||crop.width>crop.height*1.35)){
     const halves=[]
     for(let side=0;side<2;side++){
      const half=document.createElement('canvas'),middle=Math.floor(enhanced.width/2)
@@ -207,7 +256,7 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
     const combined=halves.flatMap(h=>h.items)
     if(halves.length===2&&halves.every(h=>h.items.length>=2)&&halves.reduce((sum,h)=>sum+h.quality,0)/2>=best.quality-4&&combined.length>=best.items.length) best={positioned:false,text:halves.map(h=>h.text).join('\n'),items:combined,score:Math.min(...halves.map(h=>h.score)),quality:Math.min(...halves.map(h=>h.quality))}
    }
-   if(!best.positioned||best.items.length<3||best.quality<85){
+   if(!structured&&(!best.positioned||best.items.length<3||best.quality<85)){
     for(const [mode,input] of [[PSM.SPARSE_TEXT,crop],[PSM.SINGLE_BLOCK,crop]] as const){
      const candidate=await run(input,mode).catch(()=>null)
      if(candidate&&candidate.score>best.score)best=candidate
@@ -218,7 +267,7 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
    const recovered=uniqueEntries(best.items)
    const keys=new Set(recovered.map(entryKey))
    const extra=new Map<string,{entry:Entry;hits:number}>()
-   for(const pass of candidates){
+   for(const pass of structured?[]:candidates){
     for(const item of uniqueEntries(pass.items)){
      const key=entryKey(item)
      if(keys.has(key)||!item.selected)continue

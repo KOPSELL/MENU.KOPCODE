@@ -608,10 +608,10 @@ type AdminOrder = {id:string;customer_name:string;customer_phone:string;total:nu
 type AdminStats = {restaurants_total:number;restaurants_open:number;restaurants_closed:number;orders_total:number;orders_today:number;revenue_total:number;revenue_today:number;plan_basic:number;plan_pro:number;plan_complete:number}
 type MasterAudit={restaurant_name:string;action:string;details:{plan_before?:string;plan_after?:string;valid_until?:string;days?:string};created_at:string}
 type MasterMetrics={active:number;expired:number;suspended:number;expiring:number;paid_total:number;paid_month:number;pending:number;audit:MasterAudit[]}
-const masterPlanLabel=(p:string)=>({basic:'Essencial',pro:'Premium',complete:'Gestão Completa'}[p]||p)
+const masterPlanLabel=(p:string)=>(({basic:'Essencial',pro:'Premium',complete:'Gestão Completa'} as Record<string,string>)[p]||p)
 const masterDate=(value:string|null)=>value?new Date(value).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'Sem validade'
 function masterStatus(r:AdminRestaurant){if(r.platform_suspended)return 'suspended';if(r.menu_legacy)return 'legacy';const t=Date.parse(r.menu_until||'');return !Number.isFinite(t)||t<=Date.now()?'expired':t<=Date.now()+7*86400000?'expiring':'active'}
-const masterStatusLabel=(v:string)=>({suspended:'Bloqueado',legacy:'Isento',expired:'Vencido',expiring:'Vence em até 7 dias',active:'Ativo'}[v]||v)
+const masterStatusLabel=(v:string)=>(({suspended:'Bloqueado',legacy:'Isento',expired:'Vencido',expiring:'Vence em até 7 dias',active:'Ativo'} as Record<string,string>)[v]||v)
 function AdminPanel(){
  const [checking,setChecking]=useState(true),[allowed,setAllowed]=useState(false),[userEmail,setUserEmail]=useState('');
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[loginBusy,setLoginBusy]=useState(false);

@@ -526,13 +526,27 @@ button,a,input,select,textarea{touch-action:manipulation}
   cursor: not-allowed;
 }
 
-.store-logo-ring{position:relative;isolation:isolate;display:grid;place-items:center;flex:0 0 auto;width:90px;height:90px;border-radius:50%;overflow:hidden;background:#242424;padding:4px;box-shadow:0 0 18px var(--accent,#d97736)}
-.store-logo-ring:before{content:"";position:absolute;inset:-50%;background:conic-gradient(transparent 0deg,var(--accent,#d97736) 85deg,#fff 115deg,var(--accent,#d97736) 145deg,transparent 210deg,var(--accent,#d97736) 300deg,transparent 360deg);animation:menu-logo-orbit 3.5s linear infinite;z-index:-1}
-.store-logo-ring>img,.store-logo-ring>.store-logo{width:100%;height:100%;min-width:0;min-height:0;border-radius:50%;object-fit:cover;background:#fff;border:3px solid #171412;box-shadow:none}
-@keyframes menu-logo-orbit{to{transform:rotate(360deg)}}
-@media(max-width:600px){.store-logo-ring{width:74px;height:74px}}
-@media(prefers-reduced-motion:reduce){.store-logo-ring:before{animation:none}}
-
+/* Public storefront logo: fixed photo, independently rotating brand-color ring. */
+.public-menu .store-logo-ring{
+ position:relative;isolation:isolate;display:block;flex:0 0 auto;
+ width:96px;height:96px;aspect-ratio:1;border-radius:50%;overflow:hidden;
+ background:var(--accent,#d97736);padding:0;
+ box-shadow:0 0 0 1px #ffffff38,0 0 18px var(--accent,#d97736),0 5px 16px #0005;
+}
+.public-menu .store-logo-ring::before{
+ content:"";position:absolute;inset:-12px;z-index:0;border-radius:50%;
+ background:conic-gradient(from 0deg,#171412 0deg,var(--accent,#d97736) 45deg,var(--accent,#d97736) 100deg,#fff 125deg,var(--accent,#d97736) 150deg,#171412 200deg,var(--accent,#d97736) 250deg,var(--accent,#d97736) 300deg,#fff 320deg,#171412 360deg);
+ transform-origin:50% 50%;animation:menu-logo-orbit 2.6s linear infinite;
+ pointer-events:none;will-change:transform;
+}
+.public-menu .store-logo-ring>img,.public-menu .store-logo-ring>.store-logo{
+ position:absolute;z-index:1;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);
+ min-width:0;min-height:0;max-width:none;max-height:none;display:grid;place-items:center;
+ border-radius:50%;object-fit:cover;background:#fff;border:1px solid #ffffffb3;box-shadow:none;
+}
+@keyframes menu-logo-orbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@media(max-width:600px){.public-menu .store-logo-ring{width:80px;height:80px}.public-menu .store-logo-ring>img,.public-menu .store-logo-ring>.store-logo{inset:5px;width:calc(100% - 10px);height:calc(100% - 10px)}}
+@media(prefers-reduced-motion:reduce){.public-menu .store-logo-ring::before{animation:none}}
 
 /* Landing page: interactive product tour */
 .lp-demo,.lp-operations{scroll-margin-top:24px}

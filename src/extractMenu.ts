@@ -33,7 +33,7 @@ function plausibleName(name:string){
  const words=name.match(/\p{L}+/gu)||[]
  return words.some(w=>w.length>=2&&/[aeiouáéíóúãõâêôà]/i.test(w))&&words.filter(w=>w.length===1).length<=3&&!/[|{}<>_=]/.test(name)&&name.length<=150&&!noise(name)
 }
-const tidy=(name:string)=>name.replace(/^[•*·\s–—-]+|[\s.…:–—-]+$/g,'').replace(/\s+/g,' ').trim()
+const tidy=(name:string)=>name.replace(/^[•*·,;|!\s–—-]+|[\s.…:–—-]+$/g,'').replace(/\s+/g,' ').trim()
 function itemName(name:string,category:string){
  const key=categoryKey(name),section=categoryKey(category)
  if(/^x(?:\s|-)/i.test(name))name=name.replace(/^x(?:\s|-)+/i,'Xis ')

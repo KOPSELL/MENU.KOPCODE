@@ -698,3 +698,35 @@ button,a,input,select,textarea{touch-action:manipulation}
 .public-menu .menu-photo-footer{margin:0;padding:10px 14px;text-align:center;color:#ddd;font-size:12px}
 @keyframes menu-photo-enter{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.public-menu .menu-photo-dialog[open]{animation:none}}
+
+/* Super Admin – responsive operational console */
+.master-login{display:grid;gap:14px;text-align:left;margin-top:18px}
+.master-login label,.master-filters label{display:grid;gap:6px;font-size:13px;font-weight:700}
+.master-login input,.master-filters select{width:100%;min-width:0;border:1px solid #c8ced6;border-radius:10px;padding:12px;background:#fff;color:#1b2430;font-size:16px}
+.master-error{color:#991b1b;font-weight:600}
+.master-filters{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:16px 0}
+.master-filters label{min-width:145px;flex:1 1 145px;max-width:240px}
+.master-filters small{padding:12px 0}
+.master-shop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.master-shop{background:#fff;border:1px solid #e2e7ed;border-radius:16px;padding:17px;color:#172331;min-width:0;box-shadow:0 4px 16px #1626380a}
+.master-shop-head{display:flex;justify-content:space-between;align-items:flex-start;gap:9px;flex-wrap:wrap}
+.master-shop-head>div{flex:1 1 150px;min-width:0}
+.master-shop h3{font-size:18px;line-height:1.2;margin:0 0 5px;overflow-wrap:anywhere}
+.master-shop p,.master-shop small{font-size:12px;line-height:1.5;color:#526175;overflow-wrap:anywhere}
+.master-status{font-weight:800;font-size:11px;border-radius:999px;padding:6px 9px;background:#e3e8ef;color:#34445a}
+.master-status.active{background:#dcfce7;color:#166534}
+.master-status.expiring{background:#fef3c7;color:#92400e}
+.master-status.expired,.master-status.suspended{background:#fee2e2;color:#991b1b}
+.master-status.legacy{background:#dbeafe;color:#1e40af}
+.master-shop-data{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 0;border-top:1px solid #e2e7ed}
+.master-shop-data>div{display:grid;gap:3px;min-width:0}
+.master-shop-data b{font-size:14px;overflow-wrap:anywhere}
+.master-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.master-actions button,.master-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 11px;border:1px solid #d6dde5;border-radius:9px;background:#f8fafc;color:#25354b;font-size:12px;font-weight:750;cursor:pointer}
+.master-actions .master-renew{background:#e1f5e9;border-color:#a4d8b8;color:#166534}
+.master-actions .master-danger{background:#fff0f0;border-color:#f0b9b9;color:#991b1b}
+.master-actions button:disabled{opacity:.5;cursor:not-allowed}
+.admin-edit-modal{max-height:calc(100dvh - 24px);overflow:auto}
+.admin-edit-modal textarea{min-height:80px;resize:vertical}
+.admin-access-card .master-login p{margin:0}
+@media(max-width:650px){.master-shop{padding:14px}.master-filters label{max-width:none}.master-actions button,.master-actions a{min-height:44px}.admin-edit-modal{width:min(100%,480px)}}

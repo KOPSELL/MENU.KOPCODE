@@ -640,3 +640,45 @@ button,a,input,select,textarea{touch-action:manipulation}
 .public-menu .store-status-dot.is-open::after{content:"";position:absolute;inset:0;border-radius:50%;background:#16a34a;z-index:-1;pointer-events:none;animation:menu-open-pulse 2.4s ease-out infinite}
 @keyframes menu-open-pulse{0%{transform:scale(1);opacity:.55}75%,100%{transform:scale(2.6);opacity:0}}
 @media(prefers-reduced-motion:reduce){.public-menu .store-status-dot.is-open::after{animation:none;opacity:0}}
+
+/* Responsive storefront identity: never clip long names or expanded business details. */
+.public-menu .store-cover{
+ height:auto;min-height:260px;padding:84px 0 0;
+ background-size:cover;background-position:center;
+}
+.public-menu .store-cover::after{
+ inset:0;background:linear-gradient(180deg,transparent 0%,#08080855 30%,#080808d9 72%,#080808f2 100%);
+}
+.public-menu .store-identity{min-width:0;max-width:100%;align-items:center}
+.public-menu .store-identity>div:not(.store-logo-ring){flex:1 1 0;min-width:0;max-width:100%}
+.public-menu .store-identity h1{
+ font-size:clamp(24px,3.5vw,32px);line-height:1.15;letter-spacing:-.025em;
+ white-space:normal;overflow-wrap:anywhere;word-break:normal;margin:0 0 6px;
+}
+.public-menu .store-identity p{line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.public-menu .store-identity [role="status"]{min-width:0;max-width:100%}
+.public-menu .store-identity [role="status"]>span{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.public-menu .public-location{min-width:0;max-width:100%;line-height:1.4}
+.public-menu .public-location svg{flex-shrink:0}
+.public-menu .public-location span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:650px){
+ .public-menu .public-top{height:auto;min-height:54px;padding:10px 14px;gap:8px;flex-wrap:wrap}
+ .public-menu .public-top .public-brand{flex:0 0 auto}
+ .public-menu .public-top>span{flex:1 1 65px;min-width:0;margin-left:0;text-align:center;line-height:1.25;overflow-wrap:anywhere}
+ .public-menu .customer-account-btn{max-width:42%;min-width:0;overflow:hidden;text-overflow:ellipsis;gap:5px}
+ .public-menu .customer-account-btn svg{flex-shrink:0}
+ .public-menu .store-cover{min-height:230px;padding-top:clamp(68px,20vw,112px)}
+ .public-menu .store-identity{width:calc(100% - 28px);margin:0 auto 20px;gap:12px;align-items:flex-start}
+ .public-menu .store-logo-ring{width:clamp(64px,19vw,80px);height:clamp(64px,19vw,80px);margin-top:2px}
+ .public-menu .store-identity h1{font-size:clamp(20px,5.6vw,28px);line-height:1.16}
+ .public-menu .store-identity p{font-size:12px;margin:5px 0 8px}
+ .public-menu .store-identity [role="status"]>span{font-size:12px!important;padding:6px 9px!important}
+ .public-menu .public-location{gap:5px;font-size:12px}
+ .public-menu .public-location a{margin-left:0}
+ .public-menu .menu-content{margin-top:24px}
+}
+@media(max-width:360px){
+ .public-menu .store-identity{width:calc(100% - 22px);gap:10px}
+ .public-menu .store-identity h1{font-size:20px}
+ .public-menu .public-top{padding-inline:10px}
+}

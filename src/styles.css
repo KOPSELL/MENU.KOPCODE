@@ -138,7 +138,7 @@ body{background:var(--paper);color:var(--ink)}
     #090909;
 }
 .public-menu .food-float-layer{
- position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+ position:fixed;inset:0;z-index:3;overflow:hidden;pointer-events:none;
 }
 .public-menu .food-float-layer span{
  position:absolute;bottom:-60px;left:var(--x,10%);display:block;
@@ -159,14 +159,14 @@ body{background:var(--paper);color:var(--ink)}
 .food-float-layer span:nth-child(10){--x:94%;--size:26px;--duration:30s;--delay:-7s;--drift:-24px}
 @keyframes menu-food-rise{
  0%{transform:translate3d(0,0,0) rotate(-12deg) scale(.85);opacity:0}
- 12%{opacity:.32}
- 48%{transform:translate3d(var(--drift,20px),-56vh,0) rotate(4deg) scale(1);opacity:.28}
- 84%{opacity:.24}
+ 12%{opacity:var(--food-float-opacity,.46)}
+ 48%{transform:translate3d(var(--drift,20px),-56vh,0) rotate(4deg) scale(1);opacity:var(--food-float-opacity,.46)}
+ 84%{opacity:var(--food-float-opacity,.46)}
  100%{transform:translate3d(0,-120vh,0) rotate(16deg) scale(.95);opacity:0}
 }
 .public-menu .food-float-layer.is-paused span{animation-play-state:paused}
 @media(max-width:650px){
- .public-menu .food-float-layer span{font-size:clamp(22px,6vw,29px)}
+ .public-menu .food-float-layer span{font-size:clamp(25px,7vw,34px);--food-float-opacity:.36}
  .public-menu .food-float-layer span:nth-child(n+7){display:none}
  .food-float-layer span:nth-child(1){--x:1%}
  .food-float-layer span:nth-child(2){--x:20%}

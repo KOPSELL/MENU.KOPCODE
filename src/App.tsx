@@ -3,7 +3,7 @@ import {PrintTutorial} from './PrintTutorial'
 import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { Sun, Moon, ArrowLeft, ArrowRight, Bell, Check, ChefHat, Clock3, ImagePlus, LayoutDashboard, LogOut, Menu as MenuIcon, MessageCircle, MapPin, Package, Plus, Printer, Search, Settings, ShoppingBag, Store, Trash2, TrendingUp, Upload, Utensils, X, ShieldCheck, RefreshCw, Users, CalendarDays, CalendarClock, Power } from 'lucide-react'
+import { Pause, Play, Sun, Moon, ArrowLeft, ArrowRight, Bell, Check, ChefHat, Clock3, ImagePlus, LayoutDashboard, LogOut, Menu as MenuIcon, MessageCircle, MapPin, Package, Plus, Printer, Search, Settings, ShoppingBag, Store, Trash2, TrendingUp, Upload, Utensils, X, ShieldCheck, RefreshCw, Users, CalendarDays, CalendarClock, Power } from 'lucide-react'
 
 const url = (import.meta.env.VITE_SUPABASE_URL || 'https://nwznpaybbqpuqbowllzx.supabase.co') as string | undefined
 // Publishable keys are designed for browser use; keep database access protected by RLS.
@@ -48,19 +48,18 @@ function SetupNotice(){return <div className="setup"><div className="setup-mark"
 function Brand({light=false}:{light?:boolean}){return <Link to="/" className={'brand '+(light?'brand-light':'')}><span className="brand-icon"><Utensils size={19}/></span><span>MENU<span className="brand-dot">.</span>KOPCODE</span></Link>}
 const demoPhoto=(id:string)=>'https://images.unsplash.com/photo-'+id+'?auto=format&fit=crop&w=800&q=82'
 const demoShops=[
+ {label:'Açaí',name:'Açaí da Vila',next:'Açaí Tropical',items:[
+ {name:'Açaí clássico',price:18.9,info:'Banana e granola · 400 ml',image:'https://www.sambazon.jp/cdn/shop/articles/b16_f7e71f7d-4bad-4505-a4f8-09446da4a29c.jpg?v=1659545135&width=900'},
+ {name:'Morango extra',price:4,info:'Porção de frutas frescas',image:demoPhoto('1464965911861-746a04b4bca6')}]},
+ {label:'Drinks',name:'Jardim Bar',next:'Bar da Praça',items:[
+ {name:'Cítrico da casa',price:24,info:'Limão, hortelã e gelo',image:demoPhoto('1551538827-9c037cb4f32a')},
+ {name:'Brisa tropical',price:22,info:'Frutas frescas e água com gás',image:demoPhoto('1544145945-f90425340c7e')}]},
  {label:'Cafeteria',name:'Grão da Vila',next:'Café Aurora',items:[
  {name:'Cappuccino',price:12,info:'Espresso, leite e canela',image:demoPhoto('1509042239860-f550ce710b93')},
  {name:'Croissant',price:9.5,info:'Massa folhada com manteiga',image:demoPhoto('1555507036-ab1f4038808a')}]},
- {label:'Coquetelaria',name:'Jardim Bar',next:'Bar da Praça',items:[
- {name:'Cítrico da casa',price:24,info:'Limão, hortelã e gelo',image:demoPhoto('1551538827-9c037cb4f32a')},
- {name:'Brisa tropical',price:22,info:'Frutas frescas e água com gás',image:demoPhoto('1544145945-f90425340c7e')}]},
- {label:'Restaurante',name:'Forno da Praça',next:'Vila Gourmet',items:[
- {name:'Pizza da casa',price:52,info:'Massa artesanal · 8 fatias',image:'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&w=900&q=82&fit=crop'},
- {name:'Burger artesanal',price:29.9,info:'Carne grelhada, queijo e salada',image:'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=500&q=80'}
-]},
- {label:'Confeitaria',name:'Doce Jardim',next:'Ateliê do Cacau',items:[
- {name:'Bolo de chocolate',price:16,info:'Fatia com ganache',image:demoPhoto('1578985545062-69928b1d9587')},
- {name:'Cookies',price:10,info:'Dupla com gotas de chocolate',image:demoPhoto('1499636136210-6f4ee915583e')}]}
+ {label:'Conveniência',name:'Ponto Express',next:'Mercado Central',items:[
+ {name:'Refrigerante',price:6,info:'Lata gelada · 350 ml',image:demoPhoto('1622483767028-3f66f32aef97')},
+ {name:'Batata chips',price:8.5,info:'Sabor original · 80 g',image:demoPhoto('1566478989037-eec170784d0b')}]}
 ]
 type DemoShop=typeof demoShops[number]
 function TrialLink(){return <Link className="kp-action" to="/cadastro">Testar grátis por 14 dias <ArrowRight size={18}/></Link>}
@@ -69,7 +68,7 @@ function DemoOrder({shop}:{shop:DemoShop}){
  const [qty,setQty]=useState([0,0]),[stage,setStage]=useState(0)
  const sum=qty.reduce((n,q,i)=>n+q*exampleDishes[i].price,0)
  function adjust(i:number,n:number){if(n<0&&qty[0]+qty[1]===1)setStage(0);setQty(qty.map((v,j)=>i===j?Math.max(0,v+n):v))}
- return <div className="kp-stage" id="pedido"><div className="kp-phone">
+ return <div className="kp-stage"><div className="kp-phone">
  <div className="kp-cover"><img src={exampleDishes[0].image} alt={exampleDishes[0].name}/><span>{shop.name}</span></div>
  <div className="kp-screen" key={stage}>
  <div className="kp-between"><strong>{['Mais pedidos','Sua sacola','Pedido recebido'][stage]}</strong><small>{stage===2?'#1048':'Aberto agora'}</small></div>
@@ -99,8 +98,32 @@ function LiveEditor({shop}:{shop:DemoShop}){
  <div className="kp-profile"><img key={photo} src={exampleDishes[photo].image} alt=""/><strong>{name.trim()||'Minha loja'}</strong></div>
  {exampleDishes.slice(0,added?2:1).map((p,i)=><div className="kp-dish kp-enter" key={p.name}><img src={p.image} alt="" style={{opacity:i||available?1:.4}}/><div><b>{p.name}</b><small>{p.info}</small><strong>{i||available?money(p.price):'Indisponível'}</strong></div></div>)}</div></div></div></section>
 }
+function BusinessCarousel({index,pick}:{index:number;pick:(i:number)=>void}){
+ const [playing,play]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+ const [visible,setVisible]=useState(false)
+ const frame=useRef<HTMLDivElement>(null),touch=useRef([0,0])
+ const count=demoShops.length
+ useEffect(()=>{
+  const observer=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting),{threshold:.25})
+  if(frame.current)observer.observe(frame.current)
+  return ()=>observer.disconnect()
+ },[])
+ useEffect(()=>{
+  if(!visible||!playing)return
+  const timer=setTimeout(()=>pick((index+1)%count),4500)
+  return ()=>clearTimeout(timer)
+ },[index,playing,visible])
+ function move(i:number){play(false);pick((i+count)%count)}
+ return <div ref={frame} className="kp-carousel" id="pedido" role="region" aria-label="Exemplos de cardápios" aria-roledescription="carrossel">
+ <div className="kp-viewport" onFocusCapture={()=>play(false)} onPointerDown={()=>play(false)}
+ onTouchStart={e=>{touch.current=[e.touches[0].clientX,e.touches[0].clientY]}}
+ onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-touch.current[0],dy=e.changedTouches[0].clientY-touch.current[1];if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.4)move(index+(dx<0?1:-1))}}>
+ {demoShops.map((s,i)=>{const pos=(i-index+count)%count;return <div key={s.label} className={'kp-slide kp-scene-'+i} data-pos={pos===count-1?-1:pos} aria-hidden={pos!==0} ref={node=>{if(node)node.toggleAttribute('inert',pos!==0)}}><DemoOrder shop={s}/></div>})}</div>
+ <div className="kp-rail">{demoShops.map((s,i)=><button key={s.label} aria-pressed={index===i} onClick={()=>move(i)}>{s.label}<span>{index===i&&playing&&visible&&<i/>}</span></button>)}
+ <button className="kp-motion" aria-label={playing?'Pausar exemplos':'Reproduzir exemplos'} onClick={()=>play(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>}</button></div></div>
+}
 function Landing(){const [index,pick]=useState(0);const shop=demoShops[index];return <div className="kp-home"><header className="kp-wrap kp-nav"><Brand/><nav><a href="#painel-demo">Ver o painel</a><a href="#recursos">Recursos</a><a href="#planos">Planos</a></nav><Link to="/entrar">Entrar</Link><Link to="/cadastro" className="kp-action">Criar cardápio <ArrowRight size={16}/></Link></header>
- <main><section className="kp-wrap kp-hero"><div><span className="kp-kicker">Cardápio digital e gestão de pedidos</span><h1>Seu cardápio, <em>do seu jeito.</em></h1><p>Do café da manhã aos drinks da noite, mostre o que você vende em um só link. Seu cliente escolhe pelo celular e você recebe o pedido completo, com adicionais, observações e forma de pagamento.</p><div className="kp-links"><TrialLink/><a href="#painel-demo">Ver como funciona ↓</a></div><small>Sem cartão de crédito · A partir de R$ 39,90/mês</small></div><div className="kp-examples"><div role="group" aria-label="Escolha um exemplo de negócio">{demoShops.map((s,i)=><button key={s.label} aria-pressed={i===index} onClick={()=>pick(i)}>{s.label}</button>)}</div><DemoOrder key={index} shop={shop}/></div></section>
+ <main><section className="kp-wrap kp-hero"><div><span className="kp-kicker">Cardápio digital e gestão de pedidos</span><h1>Para todos os negócios, <em>para você!</em></h1><p>Açaí, drinks, cafés ou produtos de conveniência. Mostre tudo o que você vende em um só link. Seu cliente escolhe pelo celular e você recebe o pedido completo, com adicionais, observações e forma de pagamento.</p><div className="kp-links"><TrialLink/><a href="#painel-demo">Ver como funciona ↓</a></div><small>Sem cartão de crédito · A partir de R$ 39,90/mês</small></div><BusinessCarousel index={index} pick={pick}/></section>
  <LiveEditor key={index} shop={shop}/>
  <section id="recursos" className="kp-band"><div className="kp-wrap kp-section"><h2>Da escolha ao pedido pronto.</h2><div className="kp-grid">
  {[[<ShoppingBag/>,'O cliente escolhe','Fotos, adicionais, observações e total na sacola. Na hora de fechar, ele escolhe como receber e como pagar.'],[<Printer/>,'Sua equipe recebe','Acompanhe os pedidos no painel ou imprima a comanda com o conector configurado. Cada item chega com as escolhas do cliente.'],[<MessageCircle/>,'Você atualiza o status','Com o WhatsApp conectado e ativo, o cliente recebe os avisos. Quando a retirada fica pronta, o endereço cadastrado vai junto.']].map(([icon,title,copy])=><article key={String(title)}>{icon}<h3>{title}</h3><p>{copy}</p></article>)}</div></div></section>

@@ -943,3 +943,29 @@ button,a,input,select,textarea{touch-action:manipulation}
 .kp-examples [role=group] button[aria-pressed=true]{background:var(--pine);color:#fff}
 .kp-examples .kp-stage{text-align:left}
 @media(max-width:540px){.kp-examples [role=group]{display:grid;grid-template-columns:1fr 1fr}.kp-examples [role=group] button{min-height:42px}}
+
+.kp-carousel{min-width:0;text-align:left}
+.kp-viewport{display:grid;isolation:isolate;overflow:hidden;border-radius:34px;touch-action:pan-y pinch-zoom;background:#19362d;box-shadow:0 20px 48px #122b2017}
+.kp-slide{grid-area:1/1;min-width:0;transition:transform .82s cubic-bezier(.65,0,.2,1);will-change:transform}
+.kp-slide[data-pos="-1"]{transform:translateX(-100%)}
+.kp-slide[data-pos="1"]{transform:translateX(100%)}
+.kp-slide[data-pos="2"]{visibility:hidden;transform:translateX(100%);transition:none}
+.kp-slide .kp-stage{height:100%;border-radius:0;background:radial-gradient(ellipse at 70% 20%,var(--glow),var(--shade) 85%)}
+.kp-scene-0{--glow:#95568f;--shade:#36173f;--tag:#ffd8f6}
+.kp-scene-1{--glow:#bc623f;--shade:#52212a;--tag:#ffdfab}
+.kp-scene-2{--glow:#976f4d;--shade:#38261b;--tag:#ffe4bd}
+.kp-scene-3{--glow:#487675;--shade:#0f3838;--tag:#cbf594}
+.kp-slide .kp-float{background:var(--tag)}
+.kp-slide .kp-cover img{transition:transform 5.6s ease-out}
+.kp-slide[data-pos="0"] .kp-cover img{transform:scale(1.07)}
+.kp-slide .kp-cover{overflow:hidden}
+.kp-rail{display:flex;align-items:center;gap:14px;padding:14px 2px 0}
+.kp-home .kp-rail button{display:grid;text-align:left;gap:9px;flex:1;font-size:13px;color:#647469;min-height:42px;align-content:center}
+.kp-home .kp-rail button[aria-pressed=true]{color:var(--pine)}
+.kp-rail span{height:4px;border-radius:8px;background:#dce3d8;overflow:hidden}
+.kp-rail [aria-pressed=true] span{background:#94ad8b}
+.kp-rail i{display:block;height:100%;background:var(--pine);transform-origin:left;animation:kp-progress 4.5s linear both}
+@keyframes kp-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.kp-home .kp-rail .kp-motion{display:grid;place-items:center;flex:0 0 40px;border-radius:50%;background:#e4ebde;color:var(--pine)}
+@media(max-width:540px){.kp-rail{gap:8px}.kp-home .kp-rail button{font-size:clamp(10px,3vw,13px)}.kp-viewport{border-radius:23px}.kp-home .kp-rail .kp-motion{flex-basis:34px;min-height:34px}}
+@media(prefers-reduced-motion:reduce){.kp-slide,.kp-slide .kp-cover img{transition:none}.kp-rail i{animation:none}}

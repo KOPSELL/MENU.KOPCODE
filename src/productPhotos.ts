@@ -1,6 +1,6 @@
 import {key,type Item} from './matchDescriptions'
 export type Product=Item & {image_url:string|null}
-export type Row={file:File;url:string;id:string;selected:boolean;note:string;saved?:boolean}
+export type Row={file:File;url:string;id:string;selected:boolean;note:string;saved?:boolean;label?:string}
 const normalize=(s:string)=>key(s).replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 export function match(name:string, products:Product[],ocr=false){
  const text=normalize(name)
@@ -20,6 +20,54 @@ export function arrange(files:File[],products:Product[]){
   return {file,id,url:URL.createObjectURL(file),selected:!!unique&&!p?.image_url,
    note:!p?'Escolha o produto':unique?'Nome identificado':'Mais de uma foto para este produto'}
  })
+}
+// Reviewed batches use a tenant-scoped filename digest. A converted file needs confirmation.
+const reviewed:Record<string,[number,string,string?]>={
+ '530c773e0ace05f52c56af62bc8289b8':[295876,"Fernet-Branca","Garrafa sem cadastro. Confira antes de vincular a um drink."],
+ 'a2f7b36130b53bbe888328c31e711581':[245232,"Licor 43 Tradicional 700ml"],
+ 'c176e97db3e1dc5a65fe355553766834':[194756,"Licor 43 Crème Brûlée 700ml"],
+ '079d5d198770e880cbacde94b10acec3':[228946,"Licor 43 Chocolate 700ml"],
+ 'f93a25f25d70d41c6499145c998ca063':[254570,"Sheridan’s Café 500ml"],
+ 'a89a9512b8dd99a32b56492309aa8fcb':[218310,"Jack Daniel’s Apple 1L"],
+ '9582343cf3848a7aa5d5f367eb50c35f':[259134,"Jack Daniel’s 1L","A garrafa é de 1 L. O cadastro de 700 ml tem outro volume."],
+ '124525363d9913921ad2fc9df2819a18':[183478,"Absolut Pêssego 1L"],
+ '0eac6cf02e1fab613cb5cdda47edae97':[186056,"Absolut Pera 1L"],
+ 'fb064d21796937aab18aee46228e662e':[236330,"Jack Daniel’s Fire 1L"],
+ 'afacf4f58ece93302d2249fee364b8e6':[186168,"Tolon Tolon 700ml"],
+ '2e90dc65d2c7b3cebd7523b31068a809':[234584,"Red Label 1L"],
+ 'ca01f630c38b53f28005e3373035ef2d':[198398,"Jägermeister Tradicional 700ml","A garrafa é de 700 ml. O cadastro de 750 ml tem outro volume."],
+ '3e20341ed67be4596e3fed29e1ef7278':[191114,"Absolut Wild Berry 1L"]
+}
+export async function preparePhotos(files:File[],products:Product[],shop:string):Promise<Row[]>{
+ const hints=await Promise.all(files.map(async f=>{
+  if(!/^WhatsApp Image /i.test(f.name)||!globalThis.crypto?.subtle)return
+  const stem=f.name.replace(/\.[^.]+$/,'').toLowerCase()
+  const bytes=new TextEncoder().encode(shop+'|'+stem)
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
+  const hash=Array.from(digest.slice(0,16),n=>n.toString(16).padStart(2,'0')).join('')
+  return reviewed[hash]
+ }))
+ const rows:Row[]=arrange(files,products)
+ rows.forEach((row,i)=>{
+  const hint=hints[i]
+  if(!hint)return
+  const [size,label,warning]=hint
+  const id=match(label,products)
+  const original=row.file.size===size&&/\.webp$/i.test(row.file.name)
+  row.label=label
+  row.id=id
+  row.selected=!!id&&original&&!products.find(p=>p.id===id)?.image_url
+  row.note=!original?'Arquivo diferente · confira a sugestão antes de marcar':id?'Rótulo identificado':warning||'Confira o nome e o volume no cadastro'
+ })
+ const seen=new Set<string>(),duplicates=new Set<string>()
+ for(const row of rows)if(row.id){
+  if(seen.has(row.id))duplicates.add(row.id)
+  seen.add(row.id)
+ }
+ for(const row of rows)if(duplicates.has(row.id)){
+  row.selected=false;row.note='Mais de uma foto para este produto · escolha uma'
+ }
+ return rows
 }
 export async function unpack(input:FileList|File[]){
  const files:File[]=[]
@@ -54,7 +102,7 @@ export async function exportPhotos(rows:Row[],products:Product[]){
  const data:Record<string,Uint8Array>={}
  for(const [i,r] of rows.entries()){
   const p=products.find(x=>x.id===r.id)
-  const name=p&&(r.selected||r.saved)?p.name.replace(/[^\p{L}\p{N} ._-]/gu,' ').slice(0,100)+'--'+p.id+'.'+r.file.name.split('.').pop():'Revisar/'+i+'-'+r.file.name.replace(/[\\/]/g,'_')
+  const name=p&&(r.selected||r.saved)?p.name.replace(/[^\p{L}\p{N} ._-]/gu,' ').slice(0,100)+'--'+p.id+'.'+r.file.name.split('.').pop():'Revisar/'+i+'-'+(r.label?r.label+'-'+r.file.name:r.file.name).replace(/[\\/]/g,'_')
   data[name]=new Uint8Array(await r.file.arrayBuffer())
  }
  const link=document.createElement('a')

@@ -936,3 +936,10 @@ button,a,input,select,textarea{touch-action:manipulation}
 @media(max-width:930px){.kp-hero{grid-template-columns:1fr;gap:32px;padding-top:38px}.kp-hero>div:first-child{text-align:center}.kp-hero p,.kp-hero h1{margin-inline:auto;max-width:620px}.kp-hero h1{font-size:clamp(42px,8vw,63px)}.kp-links{justify-content:center}.kp-nav nav{display:none}.kp-grid{grid-template-columns:1fr}.kp-workspace{padding:20px;gap:16px;grid-template-columns:1fr 1fr}.kp-section{padding:56px 0}.kp-plan{padding:28px}.kp-stage{min-height:0}}
 @media(max-width:700px){.kp-workspace{grid-template-columns:1fr;padding:12px}.kp-live,.kp-editor{min-height:0}.kp-fields{padding:16px;gap:12px}.kp-nav{gap:12px;font-size:12px;min-height:67px}.kp-nav .brand{font-size:13px;gap:5px}.kp-nav .brand-icon{width:28px;height:28px}.kp-nav .kp-action{font-size:12px;padding:9px 12px;min-height:38px}.kp-nav .kp-action svg{display:none}.kp-hero{padding-bottom:44px}.kp-hero h1{margin:16px auto}.kp-links{gap:14px;margin-top:22px}.kp-links .kp-action{width:100%}.kp-kicker{font-size:10px}.kp-controls button{font-size:12px;padding:9px 11px}.kp-phone{transform:none}.kp-stage{padding:25px 12px 59px;border-radius:24px}.kp-float{bottom:10px}.kp-help{padding:24px}.kp-cover{height:130px}.kp-screen{padding:13px}.kp-count{gap:2px}.kp-dish{gap:7px}.kp-dish img{width:45px;height:48px}.kp-nav{flex-wrap:wrap}.kp-nav .brand{margin-right:auto}}
 @media(max-width:370px){.kp-nav .kp-action{display:none}.kp-count{flex-direction:column}.kp-kicker{letter-spacing:.06em}.kp-fields .kp-between{flex-wrap:wrap}}
+
+.kp-examples{min-width:0}
+.kp-examples [role=group]{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin-bottom:15px}
+.kp-examples [role=group] button{font-size:13px;padding:10px 13px;border-radius:22px;background:#e8eee2;color:#264535}
+.kp-examples [role=group] button[aria-pressed=true]{background:var(--pine);color:#fff}
+.kp-examples .kp-stage{text-align:left}
+@media(max-width:540px){.kp-examples [role=group]{display:grid;grid-template-columns:1fr 1fr}.kp-examples [role=group] button{min-height:42px}}

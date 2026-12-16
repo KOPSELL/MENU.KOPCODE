@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import workerPath from 'tesseract.js/dist/worker.min.js?url'
 import corePath from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
-import {arrange,exportPhotos,match,unpack,type Product,type Row} from './productPhotos'
+import {preparePhotos,exportPhotos,match,unpack,type Product,type Row} from './productPhotos'
 
 type Props={db:SupabaseClient;shop:string;products:Product[];categories:{id:string;name:string}[];done:(n:number)=>void}
 export function ProductPhotoImport({db,shop,products,categories,done}:Props){
@@ -24,7 +24,8 @@ export function ProductPhotoImport({db,shop,products,categories,done}:Props){
    const photos=await unpack(files)
    if(stop.current)return
    release()
-   const result=arrange(photos,items)
+   const result=await preparePhotos(photos,items,shop)
+   if(stop.current){result.forEach(r=>URL.revokeObjectURL(r.url));return}
    urls.current=result.map(r=>r.url)
    take(items);set(result);say('')
   }catch(e){say(e instanceof Error?e.message:'Não foi possível abrir o arquivo.')}finally{work(false)}
@@ -38,7 +39,7 @@ export function ProductPhotoImport({db,shop,products,categories,done}:Props){
    await reader.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT})
    for(const [i,r] of rows.entries()){
     if(stop.current)break
-    if(r.id)continue
+    if(r.id||r.label)continue
     say('Lendo texto da foto '+(i+1)+' de '+rows.length+'…')
     try{
      const img=await createImageBitmap(r.file)
@@ -92,7 +93,7 @@ export function ProductPhotoImport({db,shop,products,categories,done}:Props){
  <p>Escolha um ZIP ou fotos JPG, PNG e WebP. Use o nome do produto no arquivo. Só as fotos marcadas serão salvas.</p>
  {!rows.length?<input type="file" multiple disabled={busy} accept=".zip,.jpeg,.jpg,.png,.webp" onChange={e=>{void read(Array.from(e.target.files||[]));e.target.value=''}}/>:<>
  <p>{rows.length} fotos · {rows.filter(r=>!r.id).length} sem produto · {rows.filter(r=>r.saved).length} salvas</p>
- {rows.some(r=>!r.id)&&<><p>Para arquivos do WhatsApp, procure nomes escritos nas fotos. Se não houver texto, escolha o produto pela prévia.</p>
+ {rows.some(r=>!r.id&&!r.label)&&<><p>Para arquivos do WhatsApp, procure nomes escritos nas fotos. Se não houver texto, escolha o produto pela prévia.</p>
  <button type="button" className="btn outline small" disabled={busy} onClick={analyze}>Ler texto das fotos sem produto</button></>}
  <button type="button" className="btn outline small" disabled={busy||conflict} onClick={download}>Baixar ZIP organizado</button>
  {rows.map((r,i)=>{
@@ -100,7 +101,7 @@ export function ProductPhotoImport({db,shop,products,categories,done}:Props){
  return <article key={r.url} style={{display:'grid',gap:8,padding:'16px 0',borderTop:'1px solid var(--line)',overflowWrap:'anywhere',gridTemplateColumns:'minmax(0,1fr)'}}>
  <div style={{display:'flex',gap:12,alignItems:'center'}}>
  <a href={r.url} target="_blank" rel="noreferrer"><img loading="lazy" src={r.url} alt={'Foto '+(i+1)} style={{width:100,height:100,borderRadius:12,objectFit:'contain'}}/></a>
- <div style={{minWidth:0}}><b>{r.file.name}</b><br/><small>{r.note}</small></div></div>
+ <div style={{minWidth:0}}><b>{r.label||r.file.name}</b>{r.label&&<><br/><small>{r.file.name}</small></>}<br/><small>{r.note}</small></div></div>
  <select disabled={busy||r.saved} aria-label={'Produto da foto '+(i+1)} style={{width:'100%',minWidth:0}} value={r.id} onChange={e=>{
  const id=e.target.value;change(i,{id,selected:!!id&&!find(id)?.image_url,note:id?'Escolha manual':'Sem produto'})}}>
  <option value="">Escolher produto ou ignorar</option>

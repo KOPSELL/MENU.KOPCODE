@@ -3,7 +3,7 @@
 .menu-theme-choice p{margin:5px 0 12px;line-height:1.5;font-size:13px;color:var(--muted)}
 .menu-theme-choice>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .settings-form .menu-theme-choice label{display:flex;align-items:center;flex-direction:row;justify-content:center;gap:8px;padding:14px 4px;cursor:pointer;border-radius:12px;border:1px solid var(--line);font-size:14px;font-weight:700}
-.dashboard .settings-form .menu-theme-choice label:first-child{background:#fff;color:#222622!important}
+.dashboard .settings-form .menu-theme-choice label:first-child{background:#f5ebda;color:#302820!important}
 .dashboard .settings-form .menu-theme-choice label:last-child{background:#1d2321;color:#fafaf8!important}
 .settings-form .menu-theme-choice input[type=radio]{width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:#189869}
 .menu-theme-choice label:has(:checked){outline:2px solid #189869;outline-offset:1px}
@@ -11,26 +11,35 @@
 
 /* The cover keeps its own contrast overlay in both modes. */
 .public-menu[data-menu-theme=light]{
- color-scheme:light;--ink:#24231f;--muted:#625f59;--line:#e4e1da;
+ color-scheme:light;--ink:#302820;--muted:#695c4e;--line:#e1d2bc;
+ --paper:#f5ecdd;--cream:#fff8eb;--sand:#faefdc;
  --menu-accent-light:color-mix(in srgb,var(--accent) 39%,#201b16);
- --menu-accent-soft:color-mix(in srgb,var(--accent) 10%,white);
- --menu-accent-border:color-mix(in srgb,var(--accent) 10%,#e4e1da);
- color:var(--ink);background:#faf9f6
+ --menu-accent-soft:color-mix(in srgb,var(--accent) 10%,var(--cream));
+ --menu-accent-border:color-mix(in srgb,var(--accent) 10%,var(--line));
+ color:var(--ink);background:var(--paper)
 }
-.public-menu[data-menu-theme=light] .public-top{background:#ffffffef;border-color:var(--line)}
+.public-menu[data-menu-theme=light] .public-top{background:#fff8ebf5;border-color:var(--line)}
 .public-menu[data-menu-theme=light] :is(.public-top .brand,.menu-heading h2,.public-product-info h3,.discovery-heading h2,.discovery-info h3,.menu-category-group h3.menu-category-title,.empty){color:var(--ink)}
 .public-menu[data-menu-theme=light] :is(.public-top>span,.public-product-info p,.discovery-heading p,.empty p,.search-box input::placeholder){color:var(--muted)}
-.public-menu[data-menu-theme=light] :is(.public-product,.discovery-card,.category-pills button:not(.selected),.search-box){background:white;color:var(--ink);border-color:var(--line);box-shadow:0 3px 12px #382b1710}
+.public-menu[data-menu-theme=light] :is(.public-product,.discovery-card,.category-pills button:not(.selected),.search-box){background:var(--cream);color:var(--ink);border-color:var(--line);box-shadow:0 3px 12px #382b1710}
 .public-menu[data-menu-theme=light] .search-box input{color:var(--ink)}
 .public-menu[data-menu-theme=light] .search-box:focus-within{border-color:var(--menu-accent-light)}
-.public-menu[data-menu-theme=light] .checkout-modal:not(.simple-checkout){background:#fff;color:var(--ink)}
+.public-menu[data-menu-theme=light] .checkout-modal:not(.simple-checkout){background:var(--cream);color:var(--ink)}
 .public-menu[data-menu-theme=light] .checkout-modal:not(.simple-checkout) :is(.modal-head h2,.checkout-total,label,.icon-btn,.checkout-items button,.btn.outline){color:var(--ink)}
 .public-menu[data-menu-theme=light] .checkout-modal:not(.simple-checkout) :is(.modal-head p,.terms){color:var(--muted)}
-.public-menu[data-menu-theme=light] .checkout-modal:not(.simple-checkout) :is(input,select,textarea,.checkout-items button,.delivery-choice button:not(.chosen)){background:#faf9f6;color:var(--ink);border-color:#d6d3ce}
-.public-menu[data-menu-theme=light] .menu-photo-dialog{background:#fff;color:var(--ink)}
+.public-menu[data-menu-theme=light] .checkout-modal:not(.simple-checkout) :is(input,select,textarea,.checkout-items button,.delivery-choice button:not(.chosen)){background:var(--sand);color:var(--ink);border-color:#d6c5ac}
+.public-menu[data-menu-theme=light] .menu-photo-dialog{background:var(--cream);color:var(--ink)}
 .public-menu[data-menu-theme=light] .menu-photo-header h2{color:var(--ink)}
-.public-menu[data-menu-theme=light] .menu-photo-large{background:#f4f3ef}
+.public-menu[data-menu-theme=light] .menu-photo-large{background:var(--paper)}
 .public-menu[data-menu-theme=light] .menu-photo-footer{color:var(--muted)}
+
+.public-menu[data-menu-theme=light] :is(.customer-account-btn,.customer-order-card,.checkout-modal.simple-checkout,.simple-checkout-head,.simple-section,.simple-checkout-footer){background:var(--cream);color:var(--ink);border-color:var(--line)}
+.public-menu[data-menu-theme=light] :is(.simple-checkout-body,.customer-address-row){background:var(--paper)}
+.public-menu[data-menu-theme=light] .simple-checkout :is(.simple-back,.btn.outline,.checkout-items button,.delivery-choice button:not(.chosen),input:not([type=checkbox]),select,textarea){background:var(--sand);color:var(--ink);border-color:#d6c5ac}
+.public-menu[data-menu-theme=light] .simple-checkout :is(h2,h3,.simple-section-title,.checkout-total,.checkout-total b,.checkout-items b,.simple-suggestions strong){color:var(--ink)}
+.public-menu[data-menu-theme=light] .simple-checkout :is(.simple-checkout-head small,.checkout-items small,.simple-total-breakdown,.simple-receive-note){color:var(--muted)}
+.public-menu[data-menu-theme=light] .simple-checkout :is(input,textarea)::placeholder{color:var(--muted)}
+.public-menu[data-menu-theme=light] .simple-checkout .simple-suggestions .discovery-card{background:var(--cream)}
 
 .public-menu[data-menu-theme=dark]{
  color-scheme:dark;--ink:#fff7ee;--muted:#c9bfb4;--line:#463f39;--paper:#191715;

@@ -38,12 +38,12 @@ revoke all on function menu_internal.dispatch_order_alert(uuid) from public,anon
 create function menu_internal.queue_order_alert() returns trigger language plpgsql security definer set search_path='' as $$
 declare event_id uuid;
 begin
- if new.menu_opt_in is distinct from true or new.status not in ('new','preparing','ready','completed','cancelled') then return new; end if;
+ if new.status not in ('new','preparing','ready','completed','cancelled') then return new; end if;
  if tg_op='UPDATE' then
-  if old.status is not distinct from new.status and old.menu_opt_in is not distinct from new.menu_opt_in then return new; end if;
+  if old.status is not distinct from new.status then return new; end if;
   if old.status is distinct from new.status and new.status='new' then return new; end if;
  end if;
- if not exists(select 1 from public.restaurants r join public.menu_ai_connections c on c.restaurant_id=r.id where r.id=new.restaurant_id and r.menu_alerts and not r.platform_suspended and (r.menu_legacy or r.menu_until>now()) and c.enabled and menu_internal.phone(new.customer_phone) ~ '^55[1-9][0-9][0-9]{8,9}$' and (c.test_phone is null or menu_internal.phone(c.test_phone)=menu_internal.phone(new.customer_phone))) then return new;end if;
+ if not exists(select 1 from public.restaurants r join public.menu_ai_connections c on c.restaurant_id=r.id where r.id=new.restaurant_id and not r.platform_suspended and (r.menu_legacy or r.menu_until>now()) and c.enabled and menu_internal.phone(new.customer_phone) ~ '^55[1-9][0-9][0-9]{8,9}$' and (c.test_phone is null or menu_internal.phone(c.test_phone)=menu_internal.phone(new.customer_phone))) then return new;end if;
  insert into public.menu_order_alerts(restaurant_id,order_id,order_status) values(new.restaurant_id,new.id,new.status) on conflict(order_id,order_status) do nothing returning id into event_id;
  if event_id is not null then perform menu_internal.dispatch_order_alert(event_id); end if;
  return new;
@@ -52,7 +52,7 @@ exception when others then
  return new;
 end $$;
 revoke all on function menu_internal.queue_order_alert() from public,anon,authenticated;
-create trigger menu_queue_order_alert after insert or update of status,menu_opt_in on public.orders for each row execute function menu_internal.queue_order_alert();
+create trigger menu_queue_order_alert after insert or update of status on public.orders for each row execute function menu_internal.queue_order_alert();
 create function public.menu_order_alert_claim(p_event_id uuid) returns setof public.menu_order_alerts language sql security invoker set search_path='' as $$
  update public.menu_order_alerts e set state='sending',claimed_at=clock_timestamp()
  where e.id=p_event_id and e.state='pending' and e.created_at>now()-interval '15 minutes'

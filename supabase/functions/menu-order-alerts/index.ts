@@ -20,13 +20,13 @@ Deno.serve(async req=>{
   const event=data?.[0];if(!event)return accepted();
   claimed=true;
   const [o,s,c]=await Promise.all([
-   db.from('orders').select('id,restaurant_id,customer_phone,menu_opt_in,delivery_type,total').eq('id',event.order_id).eq('restaurant_id',event.restaurant_id).maybeSingle(),
-   db.from('restaurants').select('id,address,street,number,complement,neighborhood,city,state,order_channel,menu_alerts,platform_suspended,menu_legacy,menu_until').eq('id',event.restaurant_id).maybeSingle(),
+   db.from('orders').select('id,restaurant_id,customer_phone,delivery_type,total').eq('id',event.order_id).eq('restaurant_id',event.restaurant_id).maybeSingle(),
+   db.from('restaurants').select('id,address,street,number,complement,neighborhood,city,state,order_channel,platform_suspended,menu_legacy,menu_until').eq('id',event.restaurant_id).maybeSingle(),
    db.from('menu_ai_connections').select('instance_name,enabled,test_phone').eq('restaurant_id',event.restaurant_id).maybeSingle()
   ]);
   if(o.error||s.error||c.error)throw Error('database read');
   const order=o.data, shop=s.data, connection=c.data;
-  if(!order||!shop||!connection||!order.menu_opt_in||!shop.menu_alerts||shop.platform_suspended||(!shop.menu_legacy&&!(Date.parse(shop.menu_until)>Date.now()))||!connection.enabled){await finish('skipped','disabled_or_unavailable');return accepted()}
+  if(!order||!shop||!connection||shop.platform_suspended||(!shop.menu_legacy&&!(Date.parse(shop.menu_until)>Date.now()))||!connection.enabled){await finish('skipped','disabled_or_unavailable');return accepted()}
   const number=phone(order.customer_phone),test=phone(connection.test_phone);
   if(!/^55[1-9][0-9]\d{8,9}$/.test(number)||(connection.test_phone!==null&&canonical(number)!==canonical(test))||!/^mk-[a-f0-9]{32}$/.test(connection.instance_name)){await finish('skipped','invalid_recipient');return accepted()}
   const id=order.id.slice(0,8).toUpperCase(),total=Number(order.total).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});

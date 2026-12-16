@@ -977,3 +977,12 @@ button,a,input,select,textarea{touch-action:manipulation}
 .public-menu .has-original-cover .store-identity{text-shadow:0 1px 4px #000,0 1px 12px #0009}
 .public-menu .has-original-cover .store-identity h1,.public-menu .has-original-cover .store-identity p{color:white}
 @media(max-width:700px){.public-menu .store-cover.has-original-cover{min-height:260px;padding-top:clamp(104px,30vw,152px)}}
+
+.public-menu .store-hours-summary{margin:12px 0;max-width:100%;text-shadow:none}
+.public-menu .store-hours-summary .hours-open{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:#dcfce7;color:#166534;font-size:13px;font-weight:800}
+.hours-open .store-status-dot{width:9px;height:9px;border-radius:50%;background:#16a34a}
+.public-menu .hours-closed{display:inline-flex;align-items:center;gap:12px;max-width:100%;padding:10px 17px 10px 11px;background:rgba(20,20,22,.86);border:1px solid #ffffff30;border-radius:16px;box-shadow:0 4px 16px #0002;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);text-align:left;line-height:1.35}
+.hours-closed .hours-clock{display:grid;place-items:center;flex:none;width:36px;height:36px;background:#ff857821;color:#ffa69c;border-radius:50%}
+.public-menu .hours-closed strong{display:block;font-size:14px;font-weight:700;color:#ffb4a9}
+.public-menu .hours-next{font-size:13px;color:#fff;font-weight:600;margin-top:2px;overflow-wrap:anywhere}
+@media(max-width:540px){.public-menu .hours-closed{gap:8px;padding:8px 11px 8px 8px;border-radius:13px}.hours-closed .hours-clock{width:29px;height:29px}.public-menu .hours-closed strong{font-size:13px}.public-menu .hours-next{font-size:12px}}

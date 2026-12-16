@@ -20,7 +20,7 @@ const variants:Record<string,string[]>={
  'absolut tradicional':['absolut vodka'], 'amarula baunilha':['amarula vanilla'],
  'amarula cafe':['amarula coffee','amarula ethiopian'], 'amarula tradicional':['amarula cream'],
  'ballantine s tradicional':['ballantines finest','ballantine finest'],
- 'ballantine s abacaxi':['ballantines pineapple','ballantine pineapple'],
+ 'ballantine s abacaxi':['ballantines pineapple','ballantine pineapple','ballantines sunshine','ballantine sunshine'],
  'mozart chocolate com cafe':['mozart coffee','mozart cafe'],
  'sheridan s cafe':['sheridans','sheridan coffee','sheridan'],
  'licor 43 tradicional':['licor 43 original'], 'licor 43 creme brulee':['43 brulee'],
@@ -29,7 +29,7 @@ const variants:Record<string,string[]>={
  'jack daniel s blackberry':['tennessee blackberry','jack blackberry'],
  'ballena chocolate':['ballena caramelo'], 'beefeater tradicional':['beefeater london dry'],
  'tanqueray tradicional':['tanqueray london dry'], 'tanqueray sem alcool':['tanqueray alcohol free'],
- 'busca brisa':['buscabrisa'], 'licor 1985':['1985']
+ 'white horse':['whitehorse'], 'busca brisa':['buscabrisa'], 'licor 1985':['1985']
 }
 function volume(s:string){
  const m=s.toLowerCase().match(/\b(\d+(?:[.,]\d+)?)\s*(ml|cl|liters?|litros?|l)\b/)
@@ -43,7 +43,7 @@ export function suggest(text:string,products:Product[]){
   if(size&&volume(p.name)&&size!==volume(p.name))return false
   const base=normalize(p.name).replace(/\s+\d+(?:ml|cl|l)$/,'')
   if(base==='tolon tolon'&&/pistach|chocolat|hazelnut/.test(t))return false
-  if(base==='jack daniel s')return false
+  if(base==='jack daniel s')return size===700&&has('jack daniels')&&has('old')&&words.has('7')&&!/apple|honey|fire|blackberry/.test(t)
   if(base==='amarula tradicional'&&/vanilla|coffee|raspberry|baobab|ethiopian|spice/.test(t))return false
   if(base==='absolut tradicional'&&/peach|pear|mango|wild|watermelon|grapefruit|flavored/.test(t))return false
   if(base==='licor 43 tradicional'&&/chocolate|brulee|cookie|caramelo/.test(t))return false
@@ -72,6 +72,28 @@ export function arrange(files:File[],products:Product[]){
 }
 // Reviewed batches use a tenant-scoped filename digest. A converted file needs confirmation.
 const reviewed:Record<string,[number,string,string?]>={
+ '5ced93727d3b99da1448c65c0e8da566':[330558,"Jack Daniel’s 700ml"],
+ '300f1ef7ff435289a0c295daf2412e36':[277740,"Ballantine’s Abacaxi 700ml"],
+ 'ce1ba45d4aeb01b79ff7710df447147d':[306396,"White Horse 1L"],
+ '8c7217aefdede9b1a7106bca288304b0':[319676,"Jack Daniel’s Honey 1L"],
+ '726408ba0ac5adca4b4715969c633e76':[290622,"Licor 1985 750ml"],
+ 'dee6305d1b35341298c458f86c7ca754':[345730,"Passport 1L"],
+ 'eccd17894e41f1d01f0b833d21f32a1a':[276158,"Absolut Watermelon 1L"],
+ '5ab239175cb76d1c482ccee039a95cc0':[583296,"Aperol 750ml"],
+ 'a112300d0ad110119c19bf43704de3a7':[340356,"Red Label 1L"],
+ '52575e7626122b95ecc2d06fedddd294':[379498,"Cîroc Red Berry 750ml","O cadastro Raspberry tem outro nome. Confira o sabor."],
+ 'e3b3fe34904b268170516a438e7e4ea3':[319972,"Cîroc Coconut 700ml","A foto indica 70 cl e o cadastro indica 750 ml."],
+ '98fc979d88c492df8e89d4447f1c8159':[389022,"Cîroc Pineapple 700ml","A foto indica 70 cl e o cadastro indica 750 ml."],
+ '02370c481941322bad98cec67e3fc39b':[285810,"Tanqueray Royale Dark Berry 700ml","A foto indica 700 ml e o cadastro indica 750 ml."],
+ 'c1f82601bee80f11c18c25bdfbe7db10':[250308,"Absolut Tradicional 1L"],
+ '36a6e68b1b4741b59edd4e4f0c76037e':[262818,"Tanqueray Sem Álcool 750ml"],
+ 'a907380279c79e52233ad9579512c165':[296766,"Beefeater Tradicional 750ml"],
+ '8e9f9b7f9b03bbd3e4b75b5939d84d41':[300180,"Beefeater Strawberry 750ml"],
+ 'f7dee211fce23d39dcf4b1bdc92a5ff9':[230570,"Tanqueray Tradicional 750ml"],
+ 'b0845b6a0643d36f97e5ee4abd8999cd':[349606,"Black Label 1L"],
+ 'a3b383f92b787acca46ae85ae033f924':[309314,"Fireball Cinnamon Whisky","Não encontrei o Fireball no cadastro."],
+ '384fa8f6a2dfe3c8ad94e0459a9a00e4':[443210,"Cîroc Apple 700ml","Maçã sem cadastro. Pineapple é abacaxi."],
+ '7a28462d9cddcfe9d71d37e824cea1d2':[258284,"Ballena Doce de Leite Havanna 750ml","Não encontrei esse sabor no cadastro."],
  '371028a90b0e144055bdd6481eea1bb1':[216446,"Ballantine’s Tradicional 1L"],
  'f0ea1fad213e644675620b726d3e2900':[224560,"Amarula Raspberry 750ml"],
  'b1123d972d7d415c3701ace7e4bee74b':[238604,"Amarula Baunilha 750ml"],
@@ -119,7 +141,28 @@ export async function preparePhotos(files:File[],products:Product[],shop:string)
   const bySize=Object.values(reviewed).filter(([size])=>size===f.size)
   return bySize.length===1?bySize[0]:named
  }))
- const rows:Row[]=arrange(files,products)
+ const prepared=files.slice()
+ // The reviewed Aperol photo has its cap on the left. Keep the user's source untouched.
+ for(const [i,hint] of hints.entries()){
+  const file=files[i]
+  if(hint?.[1]!=='Aperol 750ml'||!hintsByName.has(file.name)||typeof document==='undefined')continue
+  try{
+   const img=await createImageBitmap(file)
+   try{
+    if(img.width<=img.height||img.width*img.height>24000000)continue
+    const canvas=document.createElement('canvas')
+    canvas.width=img.height;canvas.height=img.width
+    const ctx=canvas.getContext('2d')!
+    ctx.translate(canvas.width,0);ctx.rotate(Math.PI/2);ctx.drawImage(img,0,0)
+    const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',0.97))
+    if(blob&&blob.size<=12*1024**2){
+     const ext=blob.type==='image/webp'?'webp':'png'
+     prepared[i]=new File([blob],file.name.replace(/\.[^.]+$/,'.'+ext),{type:blob.type})
+    }
+   }finally{img.close()}
+  }catch{/* Leave the original available for review. */}
+ }
+ const rows:Row[]=arrange(prepared,products)
  rows.forEach((row,i)=>{
   const hint=hints[i]
   if(!hint){
@@ -131,7 +174,7 @@ export async function preparePhotos(files:File[],products:Product[],shop:string)
   }
   const [size,label,warning]=hint
   const id=match(label,products)
-  const original=row.file.size===size&&/\.webp$/i.test(row.file.name)&&!!whatsappStem(row.file.name)&&!!hintsByName.has(row.file.name)
+  const original=files[i].size===size&&/\.webp$/i.test(files[i].name)&&!!whatsappStem(files[i].name)&&hintsByName.has(files[i].name)
   row.label=label
   row.id=id
   row.selected=!!id&&original&&!products.find(p=>p.id===id)?.image_url

@@ -967,3 +967,13 @@ button,a,input,select,textarea{touch-action:manipulation}
 .kp-slide[aria-hidden=true]{pointer-events:none}
 @media(max-width:540px){.kp-viewport{border-radius:23px}}
 @media(prefers-reduced-motion:reduce){.kp-slide,.kp-slide .kp-cover img{transition:none}}
+
+.dashboard .preview-cover{max-width:100%;height:auto;max-height:360px;object-fit:contain;object-position:left center}
+.public-menu .store-cover.has-original-cover{isolation:isolate;min-height:clamp(320px,27vw,520px);padding-top:clamp(136px,13vw,240px)}
+.public-menu .store-cover-view{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:zoom-in;overflow:hidden}
+.public-menu .store-cover-view:focus-visible{outline:3px solid white;outline-offset:-5px}
+.public-menu .store-cover-view img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;image-rendering:auto}
+.public-menu .store-cover.has-original-cover::after{background:linear-gradient(180deg,transparent 0%,transparent 23%,rgba(0,0,0,.12) 40%,rgba(0,0,0,.72) 84%,rgba(0,0,0,.86));pointer-events:none}
+.public-menu .has-original-cover .store-identity{text-shadow:0 1px 4px #000,0 1px 12px #0009}
+.public-menu .has-original-cover .store-identity h1,.public-menu .has-original-cover .store-identity p{color:white}
+@media(max-width:700px){.public-menu .store-cover.has-original-cover{min-height:260px;padding-top:clamp(104px,30vw,152px)}}

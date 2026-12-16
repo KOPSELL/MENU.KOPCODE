@@ -831,3 +831,20 @@ button,a,input,select,textarea{touch-action:manipulation}
 .dashboard[data-theme=dark] .icon-btn.danger{color:#ffaaa2!important}
 .dashboard[data-theme=dark] :is(.btn.outline,.icon-btn):hover{background:#314038!important}
 }
+
+.dashboard .sidebar{overflow-y:auto}
+.dashboard .sidebar>*{flex-shrink:0}
+.mk-tools,.mk-tools form,.mk-tools label{display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.mk-tools{gap:18px}.mk-tools :is(h3,p){margin:0}.mk-tools p,.mk-tools small{line-height:1.55}
+.mk-tools :is(select,textarea,input:not([type=checkbox])){width:100%;max-width:100%;min-height:42px;padding:10px;border-radius:10px;border:1px solid var(--line);color:inherit;background:var(--paper)}
+.mk-tools textarea{min-height:84px;resize:vertical}.mk-tools input[type=color]{max-width:110px}
+.mk-tools label:has(input[type=checkbox]){display:flex;align-items:center}
+.mk-cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.mk-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.mk-ribbon{padding:14px 18px;border-radius:14px;font-weight:700;text-align:center;overflow-wrap:anywhere;margin:12px 0}
+.public-menu[data-layout=list] .public-products{grid-template-columns:1fr!important}
+.public-menu[data-layout=square] .public-product-img{aspect-ratio:1;width:clamp(90px,24vw,155px)!important;height:auto!important;align-self:center;flex:none}
+.public-menu[data-layout=square] .public-product-img img{width:100%;height:100%;object-fit:cover}
+.public-menu[data-heading=classic] :is(.store-identity h1,.menu-category-title,h2,h3){font-family:Georgia,serif!important}
+.public-menu[data-heading=bold] :is(.store-identity h1,.menu-category-title,h2,h3){text-transform:uppercase;letter-spacing:.035em}
+.landing .plan-card li{align-items:flex-start;line-height:1.5}.landing .plan-card li svg{flex:none}

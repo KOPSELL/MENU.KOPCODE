@@ -49,18 +49,18 @@ Deno.serve(async req=>{
  if(authErr||!auth.user)return json({error:'Sessão inválida'},401);
  const body=await req.json();const id=String(body.restaurant_id||'');const action=String(body.action||'status');
  if(!uuid.test(id)||!['status','qr','enable','disable','disconnect'].includes(action))return json({error:'Solicitação inválida'},400);
- const {data:shop,error:se}=await admin.from('restaurants').select('id,owner_id,menu_until,menu_legacy,platform_suspended').eq('id',id).maybeSingle();
+ const {data:shop,error:se}=await admin.from('restaurants').select('id,owner_id,plan,menu_until,menu_legacy,platform_suspended').eq('id',id).maybeSingle();
  if(se||!shop||shop.owner_id!==auth.user.id)return json({error:'Acesso restrito'},403);
  let {data:c,error:ce}=await admin.from('menu_ai_connections').select('*').eq('restaurant_id',id).maybeSingle();
  if(ce)throw ce;
- if(action==='disable'){if(c){const {error}=await admin.from('menu_ai_connections').update({enabled:false,updated_at:new Date().toISOString()}).eq('restaurant_id',id);if(error)throw error;}return json({enabled:false,message:'Atendimento automático desativado.'})}
+ if(action==='disable'){if(c){const {error}=await admin.from('menu_ai_connections').update({enabled:false,updated_at:new Date().toISOString()}).eq('restaurant_id',id);if(error)throw error;}return json({enabled:false,message:'Atendimento e avisos desativados.'})}
  if(!c&&action==='status')return json({connected:false,enabled:false,configured:!!key&&!!forwardKey});
  if(!key||!forwardKey)return json({error:'Configure EVOLUTION_API_KEY e MENU_AI_WEBHOOK_KEY nos Secrets do Supabase.'},503);
  if(action!=='disconnect'&&(shop.platform_suspended||(!shop.menu_legacy&&!(Date.parse(shop.menu_until)>Date.now()))))return json({error:'Assinatura indisponível.'},403);
  const evo=async(path:string,method='GET',payload?:unknown)=>{const r=await fetch(evolution+path,{method,headers:{apikey:key,'Content-Type':'application/json'},...(payload===undefined?{}:{body:JSON.stringify(payload)}),signal:AbortSignal.timeout(12000)});return {ok:r.ok,status:r.status,data:await r.json().catch(()=>({}))}};
  if(!c){if(action!=='qr')return json({error:'Conecte primeiro o WhatsApp.'},400);const result=await admin.from('menu_ai_connections').upsert({restaurant_id:id},{onConflict:'restaurant_id',ignoreDuplicates:true});if(result.error)throw result.error;const read=await admin.from('menu_ai_connections').select('*').eq('restaurant_id',id).single();if(read.error)throw read.error;c=read.data}
  const name=encodeURIComponent(c.instance_name);
- if(action==='disconnect'){const result=await admin.from('menu_ai_connections').update({enabled:false,updated_at:new Date().toISOString()}).eq('restaurant_id',id);if(result.error)throw result.error;const out=await evo('/instance/logout/'+name,'DELETE');if(!out.ok)return json({error:'IA desativada, mas não foi possível desconectar o WhatsApp.'},502);return json({enabled:false,connected:false,message:'WhatsApp desconectado.'})}
+ if(action==='disconnect'){const result=await admin.from('menu_ai_connections').update({enabled:false,updated_at:new Date().toISOString()}).eq('restaurant_id',id);if(result.error)throw result.error;const out=await evo('/instance/logout/'+name,'DELETE');if(!out.ok)return json({error:'Atendimento desativado, mas não foi possível desconectar o WhatsApp.'},502);return json({enabled:false,connected:false,message:'WhatsApp desconectado.'})}
  let state=await evo('/instance/connectionState/'+name);
  let created:any=null;
  if(!state.ok&&action==='qr'&&state.status===404){created=await evo('/instance/create','POST',{instanceName:c.instance_name,integration:'WHATSAPP-BAILEYS',qrcode:true});if(!created.ok)return json({error:'Não foi possível criar a instância.'},502);state=await evo('/instance/connectionState/'+name)}
@@ -68,7 +68,7 @@ Deno.serve(async req=>{
  const connected=state.ok&&(state.data?.instance?.state??state.data?.state)==='open';
  if(action==='status'){
   let message=connected?'Sessão aberta na Evolution.':'WhatsApp não conectado.';
-  if(connected&&c.enabled){
+  if(connected&&c.enabled&&shop.plan!=='basic'){
    try{
     const response=await fetch(webhook,{method:'POST',headers:{'Content-Type':'application/json','x-menu-webhook-key':forwardKey},body:JSON.stringify({event:'menu.healthcheck'}),signal:AbortSignal.timeout(10000)});
     console.info('menu-ai-healthcheck',response.status);
@@ -83,7 +83,7 @@ Deno.serve(async req=>{
   const hook=await evo('/webhook/set/'+name,'POST',{webhook:{enabled:true,url:url+'/functions/v1/menu-ai-whatsapp?token='+c.webhook_token,webhookByEvents:false,webhookBase64:false,events:['MESSAGES_UPSERT']}});
   if(!hook.ok)return json({error:'Não foi possível configurar o webhook.'},502);
   const {error}=await admin.from('menu_ai_connections').update({enabled:true,test_phone:null,updated_at:new Date().toISOString()}).eq('restaurant_id',id);if(error)throw error;
-  return json({connected:true,enabled:true,test_phone:null,message:'Atendimento ativado para todos os clientes.'})
+  return json({connected:true,enabled:true,test_phone:null,message:shop.plan==='basic'?'Avisos automáticos de pedidos ativados.':'Atendimento ativado para todos os clientes.'})
  }
  if(connected)return json({connected:true,enabled:c.enabled,test_phone:c.test_phone,message:'Sessão aberta na Evolution.'});
  const response=await evo('/instance/connect/'+name);const p=response.data;const cr=created?.data;

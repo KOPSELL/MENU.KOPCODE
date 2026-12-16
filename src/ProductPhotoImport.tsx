@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import workerPath from 'tesseract.js/dist/worker.min.js?url'
 import corePath from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
-import {preparePhotos,exportPhotos,match,unpack,type Product,type Row} from './productPhotos'
+import {preparePhotos,exportPhotos,suggest,unpack,type Product,type Row} from './productPhotos'
 
 type Props={db:SupabaseClient;shop:string;products:Product[];categories:{id:string;name:string}[];done:(n:number)=>void}
 export function ProductPhotoImport({db,shop,products,categories,done}:Props){
@@ -28,26 +28,39 @@ export function ProductPhotoImport({db,shop,products,categories,done}:Props){
    if(stop.current){result.forEach(r=>URL.revokeObjectURL(r.url));return}
    urls.current=result.map(r=>r.url)
    take(items);set(result);say('')
+   if(result.some(r=>!r.id&&!r.label))await analyze(result,items)
   }catch(e){say(e instanceof Error?e.message:'Não foi possível abrir o arquivo.')}finally{work(false)}
  }
- async function analyze(){
+ async function analyze(batch:Row[],catalog:Product[]){
   stop.current=false;work(true);say('Preparando leitura…')
   let reader:import('tesseract.js').Worker|undefined
   try{
    const {createWorker,PSM}=await import('tesseract.js')
-   reader=await createWorker('por',1,{workerPath,corePath,workerBlobURL:false})
+   const start=(langPath?:string)=>createWorker('por',1,{workerPath,corePath,workerBlobURL:false,langPath})
+   try{reader=await start()}catch{reader=await start('https://tessdata.projectnaptha.com/4.0.0')}
    await reader.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT})
-   for(const [i,r] of rows.entries()){
+   for(const [i,r] of batch.entries()){
     if(stop.current)break
     if(r.id||r.label)continue
-    say('Lendo texto da foto '+(i+1)+' de '+rows.length+'…')
+    say('Lendo texto da foto '+(i+1)+' de '+batch.length+'…')
     try{
      const img=await createImageBitmap(r.file)
-     const canvas=document.createElement('canvas'),scale=Math.min(1,1400/Math.max(img.width,img.height))
-     canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale))
-     canvas.getContext('2d')!.drawImage(img,0,0,canvas.width,canvas.height);img.close()
-     const {data}=await reader.recognize(canvas)
-     const id=match(data.text,list,true)
+     let id=''
+     try{
+      const canvas=document.createElement('canvas')
+      const ctx=canvas.getContext('2d')!
+      for(const crop of [true,false]){
+       if(stop.current)break
+       const w=img.width*(crop?0.6:1),h=img.height*(crop?0.62:1)
+       const scale=Math.min(2,1500/Math.max(w,h))
+       canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)
+       if(crop)ctx.filter='grayscale(1) contrast(1.6)'
+       ctx.drawImage(img,(img.width-w)/2,crop?img.height*0.32:0,w,h,0,0,canvas.width,canvas.height)
+       const {data}=await reader.recognize(canvas)
+       id=suggest(data.text,catalog)
+       if(id)break
+      }
+     }finally{img.close()}
      change(i,{id,note:id?'Sugestão pelo texto · marque para confirmar':'Sem nome claro · escolha abaixo'})
     }catch{change(i,{note:'Não foi possível ler o texto'})}
    }
@@ -90,11 +103,12 @@ export function ProductPhotoImport({db,shop,products,categories,done}:Props){
  return <><button type="button" className="btn outline small" onClick={()=>{show(true);say('')}}>Importar fotos</button>
  {open&&<div className="modal-backdrop"><section className="checkout-modal scan-box" role="dialog" aria-modal="true" aria-label="Importar fotos">
  <div className="modal-head"><h2>Importar fotos</h2><button type="button" className="icon-btn" disabled={busy} aria-label="Fechar" onClick={()=>{release();set([]);show(false)}}>×</button></div>
- <p>Escolha um ZIP ou fotos JPG, PNG e WebP. Use o nome do produto no arquivo. Só as fotos marcadas serão salvas.</p>
+ <p>Escolha um ZIP ou fotos JPG, PNG e WebP. A leitura dos rótulos começa automaticamente para fotos sem identificação. Só as fotos marcadas serão salvas.</p>
  {!rows.length?<input type="file" multiple disabled={busy} accept=".zip,.jpeg,.jpg,.png,.webp" onChange={e=>{void read(Array.from(e.target.files||[]));e.target.value=''}}/>:<>
- <p>{rows.length} fotos · {rows.filter(r=>!r.id).length} sem produto · {rows.filter(r=>r.saved).length} salvas</p>
- {rows.some(r=>!r.id&&!r.label)&&<><p>Para arquivos do WhatsApp, procure nomes escritos nas fotos. Se não houver texto, escolha o produto pela prévia.</p>
- <button type="button" className="btn outline small" disabled={busy} onClick={analyze}>Ler texto das fotos sem produto</button></>}
+ <p>{rows.filter(r=>r.id).length} de {rows.length} vinculadas · {rows.filter(r=>r.id&&!r.saved&&find(r.id)?.image_url).length} já com foto · {rows.filter(r=>!r.id).length} sem produto · {rows.filter(r=>r.saved).length} salvas</p>
+ {rows.some(r=>!r.id&&!r.label)&&<><p>Se a leitura não encontrar o produto, escolha pela prévia.</p>
+ <button type="button" className="btn outline small" disabled={busy} onClick={()=>void analyze(rows,list)}>Tentar ler novamente</button></>}
+ {rows.some(r=>r.id&&!r.selected&&!r.saved&&!find(r.id)?.image_url)&&<button type="button" className="btn outline small" disabled={busy} onClick={()=>set(old=>old.map(r=>r.id&&!r.saved&&!find(r.id)?.image_url&&old.filter(x=>x.id===r.id).length===1?{...r,selected:true}:r))}>Marcar sugestões sem foto anterior</button>}
  <button type="button" className="btn outline small" disabled={busy||conflict} onClick={download}>Baixar ZIP organizado</button>
  {rows.map((r,i)=>{
  const p=find(r.id)

@@ -1,2 +1,5 @@
 [functions.menu-billing]
 verify_jwt = false
+
+[functions.menu-order-alerts]
+verify_jwt = false

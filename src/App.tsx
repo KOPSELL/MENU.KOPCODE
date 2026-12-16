@@ -105,27 +105,23 @@ function LiveEditor({shop}:{shop:DemoShop}){
  {exampleDishes.slice(0,added?2:1).map((p,i)=><div className="kp-dish kp-enter" key={p.name}><img src={p.image} alt="" style={{opacity:i||available?1:.4}}/><div><b>{p.name}</b><small>{p.info}</small><strong>{i||available?money(p.price):'Indisponível'}</strong></div></div>)}</div></div></div></section>
 }
 function BusinessCarousel({index,pick}:{index:number;pick:(i:number)=>void}){
- const [playing,play]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
- const [visible,setVisible]=useState(false)
- const frame=useRef<HTMLDivElement>(null),touch=useRef([0,0])
+ const [playing,play]=useState(true)
+ const [lastAction,interact]=useState(0)
+ const touch=useRef([0,0])
  const count=demoShops.length
  useEffect(()=>{
-  const observer=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting),{threshold:.25})
-  if(frame.current)observer.observe(frame.current)
-  return ()=>observer.disconnect()
- },[])
- useEffect(()=>{
-  if(!visible||!playing)return
-  const timer=setTimeout(()=>pick((index+1)%count),2500)
-  return ()=>clearTimeout(timer)
- },[index,playing,visible])
+  if(!playing)return
+  const delay=Math.max(2500,lastAction+8000-Date.now())
+  const timer=window.setTimeout(()=>pick((index+1)%count),delay)
+  return ()=>window.clearTimeout(timer)
+ },[index,playing,lastAction,count,pick])
  function move(i:number){pick((i+count)%count)}
- return <div ref={frame} className="kp-carousel" id="pedido" role="region" aria-label="Exemplos de cardápios" aria-roledescription="carrossel">
- <div className="kp-viewport" onFocusCapture={()=>play(false)} onPointerDown={()=>play(false)}
+ return <div className="kp-carousel" id="pedido" role="region" aria-label="Exemplos de cardápios" aria-roledescription="carrossel">
+ <div className="kp-viewport" onClickCapture={e=>{if((e.target as Element).closest("button"))interact(Date.now())}} onFocusCapture={e=>{if(e.target.matches(":focus-visible"))play(false)}}
  onTouchStart={e=>{touch.current=[e.touches[0].clientX,e.touches[0].clientY]}}
  onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-touch.current[0],dy=e.changedTouches[0].clientY-touch.current[1];if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.4)move(index+(dx<0?1:-1))}}>
  {demoShops.map((s,i)=>{const pos=(i-index+count)%count;return <div key={s.label} className={'kp-slide kp-scene-'+i} data-pos={pos===count-1?-1:Math.min(pos,2)} aria-hidden={pos!==0} ref={node=>{if(node)node.toggleAttribute('inert',pos!==0)}}><DemoOrder shop={s}/></div>})}</div>
- <button className="kp-motion" aria-label={playing?'Pausar exemplos':'Reproduzir exemplos'} onClick={()=>play(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>}</button></div>
+ <button className="kp-motion" aria-label={playing?'Pausar exemplos':'Reproduzir exemplos'} onClick={()=>{interact(0);play(!playing)}}>{playing?<Pause size={15}/>:<Play size={15}/>}</button></div>
 }
 function Landing(){const [index,pick]=useState(0);return <div className="kp-home"><header className="kp-wrap kp-nav"><Brand/><nav><a href="#painel-demo">Ver o painel</a><a href="#recursos">Recursos</a><a href="#planos">Planos</a></nav><Link to="/entrar">Entrar</Link><Link to="/cadastro" className="kp-action">Criar cardápio <ArrowRight size={16}/></Link></header>
  <main><section className="kp-wrap kp-hero"><div><span className="kp-kicker">Cardápio digital e gestão de pedidos</span><h1>Para todos os negócios, <em>para você!</em></h1><p>Açaí, drinks, cafés ou produtos de conveniência. Mostre tudo o que você vende em um só link. Seu cliente escolhe pelo celular e você recebe o pedido completo, com adicionais, observações e forma de pagamento.</p><div className="kp-links"><TrialLink/><a href="#painel-demo">Ver como funciona ↓</a></div><small>Sem cartão de crédito · A partir de R$ 39,90/mês</small></div><BusinessCarousel index={index} pick={pick}/></section>

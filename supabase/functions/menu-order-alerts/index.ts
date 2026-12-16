@@ -28,7 +28,7 @@ Deno.serve(async req=>{
   const order=o.data, shop=s.data, connection=c.data;
   if(!order||!shop||!connection||!order.menu_opt_in||!shop.menu_alerts||shop.platform_suspended||(!shop.menu_legacy&&!(Date.parse(shop.menu_until)>Date.now()))||!connection.enabled){await finish('skipped','disabled_or_unavailable');return accepted()}
   const number=phone(order.customer_phone),test=phone(connection.test_phone);
-  if(!/^55[1-9][0-9]\d{8,9}$/.test(number)||!/^55[1-9][0-9]\d{8,9}$/.test(test)||canonical(number)!==canonical(test)||!/^mk-[a-f0-9]{32}$/.test(connection.instance_name)){await finish('skipped','test_number_mismatch');return accepted()}
+  if(!/^55[1-9][0-9]\d{8,9}$/.test(number)||(connection.test_phone!==null&&canonical(number)!==canonical(test))||!/^mk-[a-f0-9]{32}$/.test(connection.instance_name)){await finish('skipped','invalid_recipient');return accepted()}
   const id=order.id.slice(0,8).toUpperCase(),total=Number(order.total).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   const intro='*Pedido #'+id+'*\n';
   const pickupAddress=shop.street?.trim()
@@ -44,7 +44,7 @@ Deno.serve(async req=>{
   };
   if(!texts[event.order_status]){await finish('skipped','unknown_status');return accepted()}
   sentAttempt=true;
-  const response=await fetch(evolution+'/message/sendText/'+encodeURIComponent(connection.instance_name),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({number:test,text:intro+texts[event.order_status]}),signal:AbortSignal.timeout(15000)});
+  const response=await fetch(evolution+'/message/sendText/'+encodeURIComponent(connection.instance_name),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({number,text:intro+texts[event.order_status]}),signal:AbortSignal.timeout(15000)});
   if(!response.ok){await finish(response.status>=500?'uncertain':'failed','evolution_http_'+response.status);return accepted()}
   await finish('sent','accepted_by_evolution');
   return accepted();

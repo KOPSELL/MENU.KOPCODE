@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.menu-order-alerts]
 verify_jwt = false
+
+[functions.menu-ai-whatsapp]
+verify_jwt = false

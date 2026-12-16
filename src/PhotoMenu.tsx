@@ -1,3 +1,4 @@
+import {buildSheets} from './pricePanels'
 import {useRef,useState} from 'react'
 import workerPath from 'tesseract.js/dist/worker.min.js?url'
 import corePath from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
@@ -141,6 +142,48 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
    const startReader=(langPath?:string)=>createWorker('por',1,{workerPath,corePath,workerBlobURL:false,langPath,logger:m=>{if(m.status==='recognizing text')work('Lendo foto · etapa '+attempt+' · '+Math.round(m.progress*100)+'%')}})
    try{worker=await startReader()}catch{worker=await startReader('https://tessdata.projectnaptha.com/4.0.0')}
    phase='recognize'
+   if(region==='all'){
+    try{
+     const result=buildSheets(crop.getContext('2d')!.getImageData(0,0,crop.width,crop.height).data,crop.width,crop.height)
+     if(result){
+      const {rows:detected,headers,sheets}=result
+      const fields:{text:string;confidence:number}[][]=[]
+      await worker.setParameters({tessedit_pageseg_mode:PSM.SINGLE_BLOCK})
+      for(const sheet of sheets){
+       const page=document.createElement('canvas')
+       page.width=sheet.width;page.height=sheet.height
+       const context=page.getContext('2d')!,image=context.createImageData(page.width,page.height)
+       for(let k=0;k<sheet.pixels.length;k++){
+        image.data[k*4]=image.data[k*4+1]=image.data[k*4+2]=sheet.pixels[k];image.data[k*4+3]=255
+       }
+       context.putImageData(image,0,0)
+       const {data}=await worker!.recognize(page,{},{blocks:true})
+       attempt++
+       const values=Array.from({length:sheet.height/sheet.step},()=>({text:'',confidence:100}))
+       for(const block of data.blocks||[])for(const p of block.paragraphs||[])for(const l of p.lines||[])for(const word of l.words||[]){
+        const pos=Math.floor((word.bbox.y0+word.bbox.y1)/(2*sheet.step))
+        if(values[pos]){values[pos].text=(values[pos].text+' '+word.text).trim();values[pos].confidence=Math.min(values[pos].confidence,word.confidence)}
+       }
+       fields.push(values);page.width=1;page.height=1
+      }
+      const items=detected.map((r,i)=>{
+       const title=fields[0][headers.indexOf(r.header)]
+       const section=title.text.replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ]+$/g,'').trim()
+       const category=categoryNames.find(c=>categoryKey(c)===categoryKey(section))||(categoryKey(section)==='energeticos'?'Energéticos':section.slice(0,1).toUpperCase()+section.slice(1).toLowerCase())||'Cardápio'
+       const price=fields[2][i].text.replace(/\s/g,'').match(/(?:^|[^\d])(\d{1,5})[,.](\d{2})$/)
+       const rawName=fields[1][i].text.replace(/^[^0-9a-zÀ-ÿ]+/i,'').replace(/\.{2,}.*$/,'').trim()
+       const name=rawName.replace(/(\d{2,4})\s*m[iI!1|]$/,'$1ml').replace(/\b([1-9])\s*[Il|]$/,'$1L')
+       const uncertain=name!==rawName||/\s\d{1,2}$/.test(name)||!section||title.confidence<55||fields[1][i].confidence<65||fields[2][i].confidence<55
+       return {category,name,price:price?price[1]+','+price[2]:'',description:'',selected:!!price&&name.length>=2&&!uncertain}
+      })
+      if(items.filter(r=>r.price&&r.name.length>1).length>=items.length*.65){
+       read(fields.map(group=>group.map(r=>r.text).join('\n')).join('\n\n'))
+       set(items.sort((a,b)=>Number(a.selected)-Number(b.selected)||a.category.localeCompare(b.category,'pt-BR')))
+       return
+      }
+     }
+    }catch{/* Other layouts still use the standard reader. */}
+   }
    // Try different page layouts and a contrast-enhanced version if needed.
    const enhanced=document.createElement('canvas');enhanced.width=crop.width;enhanced.height=crop.height
    const ectx=enhanced.getContext('2d')!
@@ -245,7 +288,7 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
     }catch{/* Keep the full-page reading if a column cannot be read. */}
    }
    const multiple=(best.text.split(/\r?\n/).filter(l=>(l.match(/\d+[,.]\s*\d{2}(?!\d)/g)||[]).length>1).length>=2)
-   if(!structured&&!best.positioned&&region==='all'&&crop.width>crop.height*.8&&(multiple||crop.width>crop.height*1.35)){
+   if(!structured&&!best.positioned&&region==='all'&&(multiple||crop.width>crop.height*1.35)){
     const halves=[]
     for(let side=0;side<2;side++){
      const half=document.createElement('canvas'),middle=Math.floor(enhanced.width/2)
@@ -306,10 +349,24 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
  return <><button className="btn outline small" onClick={()=>show(true)}><Camera size={17}/>Importar por foto</button>
  {open&&<div className="modal-backdrop"><section className="checkout-modal scan-box" role="dialog" aria-label="Importar cardápio">
  <div className="modal-head"><h2>Cardápio por foto</h2><button className="icon-btn" aria-label="Fechar" disabled={!!busy} onClick={()=>show(false)}><X/></button></div>
- <p>Use JPEG, JPG, PNG ou WebP. A foto fica neste aparelho. Para cardápios com várias colunas, escolha uma metade e revise os valores.</p>
+ <p>Use JPEG, JPG, PNG ou WebP. A foto fica neste aparelho. Comece pela página inteira. Revise os itens desmarcados antes de cadastrar.</p>
  <input hidden style={{display:'none'}} ref={camera} type="file" accept="image/*,.jpg,.jpeg,.png,.webp" capture="environment" onChange={e=>{setPart('all');setAngle(0);void scan(e.target.files?.[0],'all',0);e.target.value=''}}/>
  <input hidden style={{display:'none'}} ref={album} type="file" accept="image/*,.jpg,.jpeg,.png,.webp" onChange={e=>{setPart('all');setAngle(0);void scan(e.target.files?.[0],'all',0);e.target.value=''}}/>
  <div className="scan-actions"><button className="btn primary" disabled={!!busy} onClick={()=>camera.current?.click()}><Camera size={18}/>Tirar foto</button><button className="btn outline" disabled={!!busy} onClick={()=>album.current?.click()}><ImagePlus size={18}/>Galeria</button></div>
+ <label className="btn outline small" style={{cursor:'pointer'}}>Importar lista TXT<input hidden style={{display:'none'}} type="file" accept=".txt,text/plain" disabled={!!busy} onChange={async e=>{
+  const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(!file)return
+  try{
+   if(file.size>300000)throw Error()
+   const lines=(await file.text()).trim().split(/\r?\n/)
+   if(lines.shift()?.trim()!=='Categoria;Produto;Preço'||!lines.length||lines.length>200)throw Error()
+   const entries=lines.map(l=>{
+    const [category,name,price,...rest]=l.split(';').map(s=>s.trim())
+    if(rest.length||!category||category.length>80||!name||name.length>150||!/^\d{1,5}[,.]\d{2}$/.test(price)||Number(price.replace(',','.'))<=0)throw Error()
+    return {category,name,price:price.replace('.',','),selected:true,description:''}
+   })
+   set(entries);setPreview('');setFileName('');warn('');read('')
+  }catch{warn('Confira a lista TXT. Use Categoria;Produto;Preço no cabeçalho e uma linha por produto. Exemplo: Cafés;Cappuccino;12,00. Máximo de 200 itens.')}
+ }}/></label>
  {fileName&&<div className="scan-actions"><small style={{width:'100%',overflowWrap:'anywhere'}}>Imagem: {fileName}</small><label style={{flex:'1'}}>Área de leitura<select aria-label="Área de leitura" disabled={!!busy} value={part} onChange={e=>setPart(e.target.value as typeof part)}><option value="all">Página inteira</option><option value="left">Metade esquerda</option><option value="right">Metade direita</option></select></label><label style={{flex:'1'}}>Rotação<select aria-label="Rotação" disabled={!!busy} value={angle} onChange={e=>setAngle(Number(e.target.value))}>{[0,90,180,270].map(n=><option key={n} value={n}>{n}°</option>)}</select></label><button className="btn outline full" disabled={!!busy} onClick={()=>void scan(source.current||undefined)}>Ler novamente</button></div>}
  {preview&&<details open={!rows.length}><summary>Conferir imagem selecionada</summary><img src={preview} alt="Prévia da área de leitura" style={{width:'100%',maxHeight:460,objectFit:'contain',marginTop:8,borderRadius:12}}/></details>}
  {busy&&<p role="status">{busy}</p>}
@@ -318,7 +375,7 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
  <div style={{display:'flex',flexWrap:'wrap',gap:8,margin:'14px 0'}} aria-label="Categorias identificadas">{groups.map(g=><span key={g.name} style={{border:'1px solid #bfa98f80',padding:'8px 12px',borderRadius:12}}><b>{g.name}</b> · {g.count} {g.count===1?'item':'itens'}<small style={{display:'block'}}>{g.existing?'Categoria existente':g.name==='Cardápio'?'Sem seção identificada · revise':'Nova categoria'}</small></span>)}</div>
  <datalist id={'ocr-categories-'+id}>{options.map(c=><option key={c} value={c}/>)}</datalist>
  {rows.map((r,i)=><div className="scan-row" key={i}>
- <div style={{gridColumn:'1/-1'}}><strong>{r.name}</strong> · R$ {r.price}<div>{r.description||'Descrição não identificada'}</div></div>
+ <div style={{gridColumn:'1/-1'}}><strong>{r.name}</strong> · R$ {r.price}<div>{!r.selected?'Confira nome, medida e preço antes de incluir.':r.description}</div></div>
  <label><input type="checkbox" checked={r.selected} onChange={e=>edit(i,{selected:e.target.checked})}/>{duplicate[i]?' Já existe':' Incluir'}</label>
  <input aria-label="Produto" value={r.name} maxLength={150} onChange={e=>edit(i,{name:e.target.value})}/>
  <input aria-label="Preço" inputMode="decimal" value={r.price} onChange={e=>edit(i,{price:e.target.value})}/>

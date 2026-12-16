@@ -808,3 +808,26 @@ button,a,input,select,textarea{touch-action:manipulation}
 .public-menu .cart-bar-finalize b svg{flex-shrink:0}
 .public-menu .cart-bar-finalize strong{font-size:15px;font-weight:800;white-space:nowrap;text-align:right}
 @media(max-width:420px){.public-menu .cart-bar.cart-bar-finalize{gap:6px;padding:12px 10px}.public-menu .cart-bar-finalize b{font-size:15px}.public-menu .cart-bar-finalize strong{font-size:13px}.public-menu .cart-bar-finalize .cart-bar-count{font-size:11px}.public-menu .cart-bar-finalize b svg{width:15px}}
+
+/* Restaurant dashboard theme, independent of the storefront and printed receipts. */
+.panel-theme{display:inline-flex;flex:none;gap:2px;padding:3px;border-radius:12px;background:#eeeae1;border:1px solid #e1dbd0}
+.panel-theme button{border:0;border-radius:8px;background:transparent;color:#645f56;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;min-width:34px;min-height:34px;padding:0 10px}
+.panel-theme button[aria-pressed=true]{background:#fffefa;color:#425738;box-shadow:0 1px 4px #25271e20}
+.panel-theme button:focus-visible{outline:2px solid #ce8039;outline-offset:1px}
+@media(max-width:1050px){.panel-theme button span{display:none}.panel-theme button{padding:0}}
+@media(max-width:540px){.dash-header .user-dot{display:none}.dash-header{height:auto;min-height:80px;padding:10px 0;flex-wrap:wrap}.dash-header .header-actions{margin-left:auto}.dash-header>div:first-child{flex:1;min-width:105px}}
+@media screen{
+.dashboard[data-theme=dark]{color-scheme:dark;--ink:#f2f4ef;--muted:#b3bbb7;--line:#39433f;--paper:#1d2422;--surface:#1d2422;--raised:#26302c;--accent:#c2dfa7;background:#121815;color:var(--ink)}
+.dashboard[data-theme=dark] :is(.sidebar,.panel-card,.stat-card,.plan-card,.product-modal,.mh-dialog,.od-dialog,.od-actions,.customer-admin-card,.shift-setup,.printer-window,.receive-option,.settings-form,.restaurant-location-settings){background:var(--surface)!important;color:var(--ink);border-color:var(--line)!important;box-shadow:none}
+.dashboard[data-theme=dark] :is(.side-shop,.panel-theme,.printing-notice,.order-symbol,.upload-area,.hours-row,.hours-mode,.od-status,.od-section,.od-address,.receive-preview,.receive-status,.printer-window-title,.mk-pause,.customer-address-row,.customer-order-card,.od-clickable:hover,.side-link:hover,.product-thumb,.printer-step-nav button,.shift-buttons button:not(.active)){background:var(--raised)!important;color:var(--ink);border-color:var(--line)!important}
+.dashboard[data-theme=dark] :is(.side-link,.side-label,.side-public,.panel-theme button,.order-info small,.order-info span,.panel-card p,.panel-card label,.panel-card small,.od-field span,.od-section small,.printing-notice p,.plan-card p,.plan-card li,.side-shop small){color:var(--muted)}
+.dashboard[data-theme=dark] :is(.side-link.active,.panel-theme button[aria-pressed=true],.receive-option.active,.availability.yes){background:#354932!important;color:var(--accent)!important;border-color:#58704e!important}
+.dashboard[data-theme=dark] :is(.brand,.od-open,.od-open b,.panel-head h3,.panel-card h4,.product-admin b,.stat-card b,.od-field b,.od-section h3,.od-dialog h2,.receive-option b,.order-row strong,.hours-row b,.printing-notice b){color:var(--ink)}
+.dashboard[data-theme=dark] :is(.btn.outline,.icon-btn,.upload-btn,input:not([type=checkbox]):not([type=radio]):not([type=color]),textarea,select,option,.admin-search){background:#151c19!important;color:#eef3ed!important;border-color:#46534d!important}
+.dashboard[data-theme=dark] :is(input,textarea)::placeholder{color:#9faea5}
+.dashboard[data-theme=dark] :is(.dash-header,.order-row,.product-admin,.side-bottom,.od-header,.od-field,.panel-head,.od-section,.customer-admin-card,td,th){border-color:var(--line)}
+.dashboard[data-theme=dark] :is(.stat-card>span,.od-open small,.brand-dot){color:var(--accent)}
+.dashboard[data-theme=dark] :is(.availability.no,.error){color:#ffbcb4;background:#472b29}
+.dashboard[data-theme=dark] .icon-btn.danger{color:#ffaaa2!important}
+.dashboard[data-theme=dark] :is(.btn.outline,.icon-btn):hover{background:#314038!important}
+}

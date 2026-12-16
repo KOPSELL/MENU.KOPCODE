@@ -60,6 +60,12 @@ const demoShops=[
  {label:'Conveniência',name:'Ponto Express',next:'Mercado Central',items:[
  {name:'Refrigerante',price:6,info:'Lata gelada · 350 ml',image:demoPhoto('1622483767028-3f66f32aef97')},
  {name:'Batata chips',price:8.5,info:'Sabor original · 80 g',image:demoPhoto('1566478989037-eec170784d0b')}]}
+,{label:'Pizzaria',name:'Forno da Praça',next:'Vila Gourmet',items:[
+ {name:'Pizza da casa',price:52,info:'Massa artesanal · 8 fatias',image:demoPhoto('1513104890138-7c749659a591')},
+ {name:'Burger artesanal',price:29.9,info:'Carne, queijo e salada',image:demoPhoto('1568901346375-23c9450c58cd')}]},
+ {label:'Confeitaria',name:'Doce Jardim',next:'Ateliê do Cacau',items:[
+ {name:'Bolo de chocolate',price:16,info:'Fatia com ganache',image:demoPhoto('1578985545062-69928b1d9587')},
+ {name:'Cookies',price:10,info:'Dupla com gotas de chocolate',image:demoPhoto('1499636136210-6f4ee915583e')}]}
 ]
 type DemoShop=typeof demoShops[number]
 function TrialLink(){return <Link className="kp-action" to="/cadastro">Testar grátis por 14 dias <ArrowRight size={18}/></Link>}
@@ -87,7 +93,7 @@ function LiveEditor({shop}:{shop:DemoShop}){
  useEffect(()=>{if(!playing)return;const timer=window.setTimeout(()=>show((step+1)%4),3600);return()=>clearTimeout(timer)},[step,playing])
  return <section id="painel-demo" className="kp-wrap kp-section"><div className="kp-heading"><span className="kp-kicker">Por dentro do painel</span><h2>Seu negócio na palma da mão.</h2><p>No celular ou no computador, você mesmo faz a mudança. Veja como ela aparece para o cliente.</p></div>
  <div className="kp-controls">{['Minha loja','Foto e nome','Novo produto','Disponibilidade'].map((title,i)=><button key={title} aria-pressed={i===step} onClick={()=>{play(false);show(i)}}>{title}</button>)}<button onClick={()=>play(!playing)}>{playing?'Pausar':'Reproduzir'}</button></div>
- <div className="kp-workspace"><div className="kp-editor" onFocus={()=>play(false)} onPointerDown={()=>play(false)}>
+ <div className="kp-workspace"><div className="kp-editor" onFocus={()=>play(false)} onClickCapture={()=>play(false)}>
  <div className="kp-bar"><Store size={17}/> Painel da loja</div>
  <div className="kp-fields"><div className="kp-profile"><img key={photo} src={exampleDishes[photo].image} alt="Perfil da loja"/><button onClick={()=>{change(1-photo);select(1)}}><ImagePlus size={16}/> Trocar foto</button></div>
  <label>Nome da loja<input maxLength={30} value={name} onChange={e=>{rename(e.target.value);select(1)}}/></label>
@@ -110,21 +116,20 @@ function BusinessCarousel({index,pick}:{index:number;pick:(i:number)=>void}){
  },[])
  useEffect(()=>{
   if(!visible||!playing)return
-  const timer=setTimeout(()=>pick((index+1)%count),4500)
+  const timer=setTimeout(()=>pick((index+1)%count),2500)
   return ()=>clearTimeout(timer)
  },[index,playing,visible])
- function move(i:number){play(false);pick((i+count)%count)}
+ function move(i:number){pick((i+count)%count)}
  return <div ref={frame} className="kp-carousel" id="pedido" role="region" aria-label="Exemplos de cardápios" aria-roledescription="carrossel">
  <div className="kp-viewport" onFocusCapture={()=>play(false)} onPointerDown={()=>play(false)}
  onTouchStart={e=>{touch.current=[e.touches[0].clientX,e.touches[0].clientY]}}
  onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-touch.current[0],dy=e.changedTouches[0].clientY-touch.current[1];if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.4)move(index+(dx<0?1:-1))}}>
- {demoShops.map((s,i)=>{const pos=(i-index+count)%count;return <div key={s.label} className={'kp-slide kp-scene-'+i} data-pos={pos===count-1?-1:pos} aria-hidden={pos!==0} ref={node=>{if(node)node.toggleAttribute('inert',pos!==0)}}><DemoOrder shop={s}/></div>})}</div>
- <div className="kp-rail">{demoShops.map((s,i)=><button key={s.label} aria-pressed={index===i} onClick={()=>move(i)}>{s.label}<span>{index===i&&playing&&visible&&<i/>}</span></button>)}
- <button className="kp-motion" aria-label={playing?'Pausar exemplos':'Reproduzir exemplos'} onClick={()=>play(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>}</button></div></div>
+ {demoShops.map((s,i)=>{const pos=(i-index+count)%count;return <div key={s.label} className={'kp-slide kp-scene-'+i} data-pos={pos===count-1?-1:Math.min(pos,2)} aria-hidden={pos!==0} ref={node=>{if(node)node.toggleAttribute('inert',pos!==0)}}><DemoOrder shop={s}/></div>})}</div>
+ <button className="kp-motion" aria-label={playing?'Pausar exemplos':'Reproduzir exemplos'} onClick={()=>play(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>}</button></div>
 }
-function Landing(){const [index,pick]=useState(0);const shop=demoShops[index];return <div className="kp-home"><header className="kp-wrap kp-nav"><Brand/><nav><a href="#painel-demo">Ver o painel</a><a href="#recursos">Recursos</a><a href="#planos">Planos</a></nav><Link to="/entrar">Entrar</Link><Link to="/cadastro" className="kp-action">Criar cardápio <ArrowRight size={16}/></Link></header>
+function Landing(){const [index,pick]=useState(0);return <div className="kp-home"><header className="kp-wrap kp-nav"><Brand/><nav><a href="#painel-demo">Ver o painel</a><a href="#recursos">Recursos</a><a href="#planos">Planos</a></nav><Link to="/entrar">Entrar</Link><Link to="/cadastro" className="kp-action">Criar cardápio <ArrowRight size={16}/></Link></header>
  <main><section className="kp-wrap kp-hero"><div><span className="kp-kicker">Cardápio digital e gestão de pedidos</span><h1>Para todos os negócios, <em>para você!</em></h1><p>Açaí, drinks, cafés ou produtos de conveniência. Mostre tudo o que você vende em um só link. Seu cliente escolhe pelo celular e você recebe o pedido completo, com adicionais, observações e forma de pagamento.</p><div className="kp-links"><TrialLink/><a href="#painel-demo">Ver como funciona ↓</a></div><small>Sem cartão de crédito · A partir de R$ 39,90/mês</small></div><BusinessCarousel index={index} pick={pick}/></section>
- <LiveEditor key={index} shop={shop}/>
+ <LiveEditor shop={demoShops[2]}/>
  <section id="recursos" className="kp-band"><div className="kp-wrap kp-section"><h2>Da escolha ao pedido pronto.</h2><div className="kp-grid">
  {[[<ShoppingBag/>,'O cliente escolhe','Fotos, adicionais, observações e total na sacola. Na hora de fechar, ele escolhe como receber e como pagar.'],[<Printer/>,'Sua equipe recebe','Acompanhe os pedidos no painel ou imprima a comanda com o conector configurado. Cada item chega com as escolhas do cliente.'],[<MessageCircle/>,'Você atualiza o status','Com o WhatsApp conectado e ativo, o cliente recebe os avisos. Quando a retirada fica pronta, o endereço cadastrado vai junto.']].map(([icon,title,copy])=><article key={String(title)}>{icon}<h3>{title}</h3><p>{copy}</p></article>)}</div></div></section>
  <section className="kp-wrap kp-section" id="planos"><div className="kp-heading"><span className="kp-kicker">Planos mensais</span><h2>Comece com o que sua loja precisa.</h2><p>Todos incluem cardápio, pedidos, estoque, clientes e fidelidade. O teste de 14 dias começa com a Gestão Completa.</p></div>

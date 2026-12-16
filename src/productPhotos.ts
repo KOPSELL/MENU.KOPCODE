@@ -12,6 +12,55 @@ export function match(name:string, products:Product[],ocr=false){
  })
  return matches.length===1?matches[0].id:''
 }
+
+// Match translated packaging and catalog names without requiring the volume in the OCR.
+const variants:Record<string,string[]>={
+ 'absolut pera':['absolut pears','absolut pear'], 'absolut pessego':['absolut peach'],
+ 'absolut wild berry':['absolut wild berri','absolut wildberry','absolut wildberri'],
+ 'absolut tradicional':['absolut vodka'], 'amarula baunilha':['amarula vanilla'],
+ 'amarula cafe':['amarula coffee','amarula ethiopian'], 'amarula tradicional':['amarula cream'],
+ 'ballantine s tradicional':['ballantines finest','ballantine finest'],
+ 'ballantine s abacaxi':['ballantines pineapple','ballantine pineapple'],
+ 'mozart chocolate com cafe':['mozart coffee','mozart cafe'],
+ 'sheridan s cafe':['sheridans','sheridan coffee','sheridan'],
+ 'licor 43 tradicional':['licor 43 original'], 'licor 43 creme brulee':['43 brulee'],
+ 'licor 43 chocolate':['43 chocolate'], 'jack daniel s apple':['tennessee apple','jack apple'],
+ 'jack daniel s fire':['tennessee fire','jack fire'], 'jack daniel s honey':['tennessee honey','jack honey'],
+ 'jack daniel s blackberry':['tennessee blackberry','jack blackberry'],
+ 'ballena chocolate':['ballena caramelo'], 'beefeater tradicional':['beefeater london dry'],
+ 'tanqueray tradicional':['tanqueray london dry'], 'tanqueray sem alcool':['tanqueray alcohol free'],
+ 'busca brisa':['buscabrisa'], 'licor 1985':['1985']
+}
+function volume(s:string){
+ const m=s.toLowerCase().match(/\b(\d+(?:[.,]\d+)?)\s*(ml|cl|liters?|litros?|l)\b/)
+ return m?Math.round(Number(m[1].replace(',','.'))*(m[2]==='ml'?1:m[2]==='cl'?10:1000)):0
+}
+export function suggest(text:string,products:Product[]){
+ const t=normalize(text).replace(/\b(\w+)\s+s\b/g,'$1s')
+ const words=new Set(t.split(' ')),size=volume(text)
+ const has=(s:string)=>s.split(' ').every(w=>words.has(w))
+ const candidates=products.filter(p=>{
+  if(size&&volume(p.name)&&size!==volume(p.name))return false
+  const base=normalize(p.name).replace(/\s+\d+(?:ml|cl|l)$/,'')
+  if(base==='tolon tolon'&&/pistach|chocolat|hazelnut/.test(t))return false
+  if(base==='jack daniel s')return false
+  if(base==='amarula tradicional'&&/vanilla|coffee|raspberry|baobab|ethiopian|spice/.test(t))return false
+  if(base==='absolut tradicional'&&/peach|pear|mango|wild|watermelon|grapefruit|flavored/.test(t))return false
+  if(base==='licor 43 tradicional'&&/chocolate|brulee|cookie|caramelo/.test(t))return false
+  if(base==='tanqueray tradicional'&&/royale|alcohol free|sem alcool/.test(t))return false
+  const name=base.replace(/\b(\w+)\s+s\b/g,'$1s')
+  return name.length>=4&&(has(name)||(variants[base]||[]).some(has))
+ })
+ return candidates.length===1?candidates[0].id:''
+}
+function whatsappStem(filename:string){
+ const raw=filename.normalize('NFKC').toLowerCase().replace(/\.[^.]+$/,'').replace(/\s+/g,' ').trim()
+ const m=raw.match(/(\d{4})[-_](\d{2})[-_](\d{2})[^\d]+(\d{1,2})[.:_-](\d{2})[.:_-](\d{2})\s*(am|pm)?\s*(?:\((\d+)\))?$/)
+ if(!m)return ''
+ const hour=m[7]?Number(m[4])%12+(m[7]==='pm'?12:0):Number(m[4])
+ return 'whatsapp image '+m[1]+'-'+m[2]+'-'+m[3]+' at '+String(hour).padStart(2,'0')+'.'+m[5]+'.'+m[6]+(m[8]?' ('+m[8]+')':'')
+}
+
 export function arrange(files:File[],products:Product[]){
  const ids=files.map(f=>match(f.name.replace(/\.[^.]+$/,''),products))
  return files.map((file,i)=>{
@@ -53,25 +102,40 @@ const reviewed:Record<string,[number,string,string?]>={
  '3e20341ed67be4596e3fed29e1ef7278':[191114,"Absolut Wild Berry 1L"]
 }
 export async function preparePhotos(files:File[],products:Product[],shop:string):Promise<Row[]>{
- const hints=await Promise.all(files.map(async f=>{
-  if(!/^WhatsApp Image /i.test(f.name)||!globalThis.crypto?.subtle)return
-  const stem=f.name.replace(/\.[^.]+$/,'').toLowerCase()
+ async function lookup(stem:string){
+  if(!stem||!globalThis.crypto?.subtle)return
   const bytes=new TextEncoder().encode(shop+'|'+stem)
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
   const hash=Array.from(digest.slice(0,16),n=>n.toString(16).padStart(2,'0')).join('')
   return reviewed[hash]
+ }
+ const knownShop=!!await lookup('whatsapp image 2026-12-16 at 09.05.33')
+ const hintsByName=new Set<string>()
+ const hints=await Promise.all(files.map(async f=>{
+  const stem=whatsappStem(f.name)
+  const named=await lookup(stem)
+  if(named)hintsByName.add(f.name)
+  if(named||!knownShop||!/\.webp$/i.test(f.name))return named
+  const bySize=Object.values(reviewed).filter(([size])=>size===f.size)
+  return bySize.length===1?bySize[0]:named
  }))
  const rows:Row[]=arrange(files,products)
  rows.forEach((row,i)=>{
   const hint=hints[i]
-  if(!hint)return
+  if(!hint){
+   if(!row.id){
+    const guess=suggest(row.file.name.replace(/\.[^.]+$/,''),products)
+    if(guess){row.id=guess;row.note='Sugestão pelo nome · confira a foto'}
+   }
+   return
+  }
   const [size,label,warning]=hint
   const id=match(label,products)
-  const original=row.file.size===size&&/\.webp$/i.test(row.file.name)
+  const original=row.file.size===size&&/\.webp$/i.test(row.file.name)&&!!whatsappStem(row.file.name)&&!!hintsByName.has(row.file.name)
   row.label=label
   row.id=id
   row.selected=!!id&&original&&!products.find(p=>p.id===id)?.image_url
-  row.note=!original?'Arquivo diferente · confira a sugestão antes de marcar':id?'Rótulo identificado':warning||'Confira o nome e o volume no cadastro'
+  row.note=!id?(warning||'Confira o nome e o volume no cadastro'):original?'Arquivo identificado':'Sugestão pelo arquivo · confira a foto'
  })
  const seen=new Set<string>(),duplicates=new Set<string>()
  for(const row of rows)if(row.id){

@@ -21,7 +21,7 @@ Deno.serve(async req=>{
   claimed=true;
   const [o,s,c]=await Promise.all([
    db.from('orders').select('id,restaurant_id,customer_phone,menu_opt_in,delivery_type,total').eq('id',event.order_id).eq('restaurant_id',event.restaurant_id).maybeSingle(),
-   db.from('restaurants').select('id,order_channel,menu_alerts,platform_suspended,menu_legacy,menu_until').eq('id',event.restaurant_id).maybeSingle(),
+   db.from('restaurants').select('id,address,street,number,complement,neighborhood,city,state,order_channel,menu_alerts,platform_suspended,menu_legacy,menu_until').eq('id',event.restaurant_id).maybeSingle(),
    db.from('menu_ai_connections').select('instance_name,enabled,test_phone').eq('restaurant_id',event.restaurant_id).maybeSingle()
   ]);
   if(o.error||s.error||c.error)throw Error('database read');
@@ -31,10 +31,14 @@ Deno.serve(async req=>{
   if(!/^55[1-9][0-9]\d{8,9}$/.test(number)||!/^55[1-9][0-9]\d{8,9}$/.test(test)||canonical(number)!==canonical(test)||!/^mk-[a-f0-9]{32}$/.test(connection.instance_name)){await finish('skipped','test_number_mismatch');return accepted()}
   const id=order.id.slice(0,8).toUpperCase(),total=Number(order.total).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   const intro='*Pedido #'+id+'*\n';
+  const pickupAddress=shop.street?.trim()
+   ? [shop.street,shop.number,shop.complement,shop.neighborhood,shop.city,shop.state]
+      .map(value=>String(value??'').trim()).filter(Boolean).join(', ')
+   : String(shop.address??'').trim();
   const texts:Record<string,string>={
    new: '✅ Recebemos seu pedido! '+(shop.order_channel==='whatsapp'||shop.order_channel==='legacy'||!shop.order_channel?'Aguardando a confirmação da equipe.':'Já vamos iniciar o preparo.')+'\nTotal: '+total+'\nVamos avisar você por aqui conforme o andamento.',
    preparing:'👨‍🍳 Seu pedido já está sendo preparado! Avisaremos assim que estiver pronto.',
-   ready:order.delivery_type==='pickup'?'🎉 Seu pedido está pronto para retirada!':order.delivery_type==='delivery'?'🎉 Seu pedido está pronto e aguardando a saída para entrega.':'🎉 Seu pedido está pronto!',
+   ready:order.delivery_type==='pickup'?'🎉 Seu pedido está pronto para retirada!'+(pickupAddress?'\n\n📍 *Endereço para retirada*\n'+pickupAddress:''):order.delivery_type==='delivery'?'🎉 Seu pedido está pronto e aguardando a saída para entrega.':'🎉 Seu pedido está pronto!',
    completed:order.delivery_type==='delivery'?'✅ Seu pedido foi concluído! Obrigado pela preferência.':'✅ Pedido concluído! Obrigado pela preferência.',
    cancelled:'Seu pedido foi cancelado. Se tiver dúvidas, fale com a equipe por aqui.'
   };

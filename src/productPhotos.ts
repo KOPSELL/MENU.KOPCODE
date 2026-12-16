@@ -23,6 +23,20 @@ export function arrange(files:File[],products:Product[]){
 }
 // Reviewed batches use a tenant-scoped filename digest. A converted file needs confirmation.
 const reviewed:Record<string,[number,string,string?]>={
+ '371028a90b0e144055bdd6481eea1bb1':[216446,"Ballantine’s Tradicional 1L"],
+ 'f0ea1fad213e644675620b726d3e2900':[224560,"Amarula Raspberry 750ml"],
+ 'b1123d972d7d415c3701ace7e4bee74b':[238604,"Amarula Baunilha 750ml"],
+ '1a4af62e49e112bd6cc365ef4cc85a6a':[270336,"Amarula Tradicional 750ml"],
+ '5e10cbe0852f5aee69cdc4b05f484993':[255668,"Amarula Café 750ml"],
+ '9d4d4d0054c68a9af3abb8bddf7a0db0':[282866,"Tolon Tolon Chocolate 700ml","O cadastro Tolon Tolon 700ml não indica o sabor. Confira antes de vincular."],
+ '961ff8ff96a6fa5ac81039b9bbc2bad4':[247324,"Tolon Tolon Pistache 700ml","O cadastro Tolon Tolon 700ml não indica o sabor. Confira antes de vincular."],
+ 'c9f042bfaa5bfed1599840f8cea952cf':[235302,"Mozart Chocolate com Café 500ml"],
+ '7f04bee5b896ed93c695234a6d54e795':[383758,"Busca Brisa 1L"],
+ '5a6964f04fe1e7cb964b91991c3fb4bc':[306882,"Ballena Chocolate 750ml"],
+ '62992d64a6463b787d72dfdce10f7a06':[268940,"Ballena Coco 750ml"],
+ '491e9fa681e12fc8982d9af810596fa4':[235604,"Ballena Morango 750ml"],
+ '8ddb51f42b2dc18f3c41a2c2726a791d':[309034,"Johnnie Walker Blonde 750ml","Sem cadastro para o Blonde. Confira antes de vincular."],
+ '4ace5dadf58c2b98063c7f196bb3bbd6':[336704,"Jack Daniel’s Blackberry 1L"],
  '530c773e0ace05f52c56af62bc8289b8':[295876,"Fernet-Branca","Garrafa sem cadastro. Confira antes de vincular a um drink."],
  'a2f7b36130b53bbe888328c31e711581':[245232,"Licor 43 Tradicional 700ml"],
  'c176e97db3e1dc5a65fe355553766834':[194756,"Licor 43 Crème Brûlée 700ml"],

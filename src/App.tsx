@@ -13,7 +13,55 @@ import { Pause, Play, Sun, Moon, ArrowLeft, ArrowRight, Bell, Check, ChefHat, Cl
 const url = (import.meta.env.VITE_SUPABASE_URL || 'https://nwznpaybbqpuqbowllzx.supabase.co') as string | undefined
 // Publishable keys are designed for browser use; keep database access protected by RLS.
 const key = (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable__qSMcLgA8qPw77hzT9zCqw_9mEySW3m') as string | undefined
-const supabase: SupabaseClient | null = url && key ? createClient(url, key) : null
+const recoveryCallback=new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery'
+const expiredCallback=new URLSearchParams(window.location.hash.slice(1)).get('error_code')==='otp_expired'
+if(recoveryCallback||expiredCallback) window.history.replaceState(null,'','/nova-senha'+window.location.hash)
+const supabase: SupabaseClient | null = url && key ? createClient(url, key,recoveryCallback?{auth:{persistSession:false,storageKey:'menu-password-reset',autoRefreshToken:false}}:undefined) : null
+
+function PasswordRecovery({reset}:{reset:boolean}){
+ const [email,setEmail]=useState('')
+ const [pass,setPass]=useState('')
+ const [confirm,setConfirm]=useState('')
+ const [error,setError]=useState('')
+ const [busy,setBusy]=useState(false)
+ const [done,setDone]=useState(false)
+ const [valid,setValid]=useState<boolean|null>(null)
+ useEffect(()=>{
+  if(!reset)return
+  if(!supabase||!recoveryCallback){setValid(false);return}
+  let active=true
+  supabase.auth.getSession().then(({data,error})=>{if(active)setValid(!!data.session&&!error)}).catch(()=>{if(active)setValid(false)})
+  return ()=>{active=false}
+ },[reset])
+ async function submit(e:FormEvent){
+  e.preventDefault()
+  if(!supabase||busy||done||(reset&&!valid))return
+  if(reset&&pass!==confirm){setError('As senhas precisam ser iguais.');return}
+  setBusy(true);setError('')
+  try{
+   const {error}=reset?await supabase.auth.updateUser({password:pass}):await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+'/nova-senha'})
+   if(error){
+    if(error.status===429)setError('Muitas tentativas. Aguarde alguns minutos e tente novamente.')
+    else if(reset&&(error.status===401||error.status===403))setValid(false)
+    else setError(reset?'Não foi possível salvar. Escolha uma senha diferente e mais forte ou solicite outro link.':'Não foi possível enviar o link. Tente novamente em alguns minutos.')
+    return
+   }
+   setDone(true);setPass('');setConfirm('')
+   if(reset)await supabase.auth.signOut({scope:'local'}).catch(()=>{})
+  }catch{setError('Verifique a conexão e tente novamente.')}finally{setBusy(false)}
+ }
+ return <div className="auth-main" style={{minHeight:'100dvh'}}><form className="auth-form" onSubmit={submit}>
+ <span className="eyebrow">MENU KOPCODE</span>
+ <h2>{reset?'Criar nova senha':'Recuperar senha'}</h2>
+ {done?<p role="status">{reset?'Senha atualizada. Entre com sua nova senha.':'Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha. Confira também a pasta de spam.'}</p>:reset&&!valid?<p role="alert">{valid===null?'Verificando link…':'Link inválido ou expirado.'}</p>:<>
+ {reset?<><label>Nova senha<input type="password" autoComplete="new-password" required minLength={8} placeholder="Mínimo de 8 caracteres" value={pass} onChange={e=>setPass(e.target.value)}/></label>
+ <label>Confirmar nova senha<input type="password" autoComplete="new-password" required minLength={8} value={confirm} onChange={e=>setConfirm(e.target.value)}/></label></>:<><p>Informe o e-mail usado para entrar no painel.</p><label>E-mail cadastrado<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label></>}
+ {error&&<div className="error" role="alert">{error}</div>}
+ <button disabled={busy} className="btn primary full big">{busy?'Aguarde…':reset?'Salvar nova senha':'Enviar link de recuperação'}</button></>}
+ {(reset&&!done||!reset&&done)&&<div className="auth-switch"><a href="/recuperar-senha">Solicitar outro link</a></div>}
+ <div className="auth-switch"><a href="/entrar">Voltar ao login</a></div>
+ </form></div>
+}
 const serviceOptions=[{id:'delivery',label:'Entrega'},{id:'pickup',label:'Retirada no balcão'},{id:'dine_in',label:'Consumo no local'}];
 const serviceLabel=(mode:string)=>serviceOptions.find(x=>x.id===mode)?.label||mode;
 const serviceModes=(shop:{service_modes?:string[]}|null)=>shop?.service_modes||['delivery','pickup'];
@@ -139,7 +187,7 @@ function Landing(){const [index,pick]=useState(0);return <div className="kp-home
 
 function Auth({mode}:{mode:'login'|'signup'}){const nav=useNavigate();const [name,setName]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [phone,setPhone]=useState('');const [businessType,setBusinessType]=useState(()=>{const type=new URLSearchParams(window.location.search).get('tipo')||'';return businessTypes.some(t=>t.id===type)?type:''});const [error,setError]=useState('');const [busy,setBusy]=useState(false)
  async function submit(e:FormEvent){e.preventDefault();if(!supabase){setError('Configure o Supabase para habilitar o cadastro e o login.');return}setBusy(true);setError('');try{if(mode==='signup'){const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name,phone}}});if(error)throw error;if(data.user){const {error:profileError}=await supabase.from('profiles').upsert({id:data.user.id,full_name:name,phone});if(profileError)throw profileError;const slug=name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+Math.random().toString(36).slice(2,6);const {error:shopError}=await supabase.from('restaurants').insert({owner_id:data.user.id,name,slug,phone,business_type:businessType,accent_color:businessTheme(businessType).color,plan:'basic'});if(shopError)throw shopError;nav('/painel')}}else{const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;nav('/painel')}}catch(err:any){setError(err.message||'Não foi possível concluir.')}finally{setBusy(false)}}
- return <div className="auth-page"><div className="auth-side"><Brand light/><div className="auth-promo"><span className="eyebrow">MENU.KOPCODE</span><h1>Uma nova forma de servir seus clientes.</h1><p>Seu cardápio digital, seus pedidos e sua gestão em um só lugar.</p><div className="auth-promo-bottom"><Check size={17}/> Teste por 14 dias, sem cartão.</div></div><span className="auth-copyright">© {new Date().getFullYear()} KOPCODE</span></div><div className="auth-main"><Link to="/" className="back-link"><ArrowLeft size={16}/> Voltar ao início</Link><form className="auth-form" onSubmit={submit}><span className="eyebrow">{mode==='signup'?'COMECE AGORA':'BEM-VINDO DE VOLTA'}</span><h2>{mode==='signup'?'Crie sua conta':'Acesse seu painel'}</h2><p>{mode==='signup'?'Cadastre seu negócio e publique seu primeiro cardápio.':'Entre para gerenciar seu negócio e seus pedidos.'}</p>{mode==='signup'&&<><label>Nome do negócio<input required value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Açaí da Praça"/></label><label>Tipo de estabelecimento<BusinessSelect value={businessType} onChange={setBusinessType} required/></label><label>WhatsApp do negócio<input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder="(00) 00000-0000"/></label></>}<label>E-mail<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="voce@exemplo.com"/></label><label>Senha<input type="password" minLength={6} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo de 6 caracteres"/></label>{error&&<div className="error">{error}</div>}<button className="btn primary full big" disabled={busy}>{busy?'Aguarde...':mode==='signup'?'Criar conta grátis':'Entrar'} <ArrowRight size={17}/></button><div className="auth-switch">{mode==='signup'?'Já tem uma conta?':'Ainda não tem conta?'} <Link to={mode==='signup'?'/entrar':'/cadastro'}>{mode==='signup'?'Fazer login':'Criar conta grátis'}</Link></div><small className="terms">Ao continuar, você concorda com os termos de uso e política de privacidade.</small></form></div></div>}
+ return <div className="auth-page"><div className="auth-side"><Brand light/><div className="auth-promo"><span className="eyebrow">MENU.KOPCODE</span><h1>Uma nova forma de servir seus clientes.</h1><p>Seu cardápio digital, seus pedidos e sua gestão em um só lugar.</p><div className="auth-promo-bottom"><Check size={17}/> Teste por 14 dias, sem cartão.</div></div><span className="auth-copyright">© {new Date().getFullYear()} KOPCODE</span></div><div className="auth-main"><Link to="/" className="back-link"><ArrowLeft size={16}/> Voltar ao início</Link><form className="auth-form" onSubmit={submit}><span className="eyebrow">{mode==='signup'?'COMECE AGORA':'BEM-VINDO DE VOLTA'}</span><h2>{mode==='signup'?'Crie sua conta':'Acesse seu painel'}</h2><p>{mode==='signup'?'Cadastre seu negócio e publique seu primeiro cardápio.':'Entre para gerenciar seu negócio e seus pedidos.'}</p>{mode==='signup'&&<><label>Nome do negócio<input required value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Açaí da Praça"/></label><label>Tipo de estabelecimento<BusinessSelect value={businessType} onChange={setBusinessType} required/></label><label>WhatsApp do negócio<input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder="(00) 00000-0000"/></label></>}<label>E-mail<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="voce@exemplo.com"/></label><label>Senha<input type="password" minLength={6} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo de 6 caracteres"/></label>{mode==='login'&&<Link style={{textDecoration:'underline',fontWeight:600}} to="/recuperar-senha">Esqueci minha senha</Link>}{error&&<div className="error">{error}</div>}<button className="btn primary full big" disabled={busy}>{busy?'Aguarde...':mode==='signup'?'Criar conta grátis':'Entrar'} <ArrowRight size={17}/></button><div className="auth-switch">{mode==='signup'?'Já tem uma conta?':'Ainda não tem conta?'} <Link to={mode==='signup'?'/entrar':'/cadastro'}>{mode==='signup'?'Fazer login':'Criar conta grátis'}</Link></div><small className="terms">Ao continuar, você concorda com os termos de uso e política de privacidade.</small></form></div></div>}
 function useShop(){const [shop,setShop]=useState<Restaurant|null>(null);const [addons,setAddons]=useState<Addon[]>([]);const [products,setProducts]=useState<Product[]>([]);const [categories,setCategories]=useState<Category[]>([]);const [orders,setOrders]=useState<Order[]>([]);const [stockMovements,setStockMovements]=useState<any[]>([]);const [loading,setLoading]=useState(true);const [user,setUser]=useState<any>(null)
  useEffect(()=>{if(!supabase){setLoading(false);return}let active=true;supabase.auth.getSession().then(async({data})=>{if(!active)return;setUser(data.session?.user||null);if(data.session?.user){const {data:shops}=await supabase.from('restaurants').select('*').eq('owner_id',data.session.user.id).limit(1);if(shops?.[0]){setShop(shops[0]);await load(shops[0].id)}}setLoading(false)});const {data:sub}=supabase.auth.onAuthStateChange((_e,s)=>setUser(s?.user||null));return()=>{active=false;sub.subscription.unsubscribe()}},[])
  async function load(id:string){if(!supabase)return;const [p,c,o,a,m,sm]=await Promise.all([supabase.from('products').select('*').eq('restaurant_id',id).order('created_at',{ascending:false}),supabase.from('categories').select('*').eq('restaurant_id',id).order('sort_order').order('name').order('id'),supabase.from('orders').select('*, order_items(*)').eq('restaurant_id',id).order('created_at',{ascending:false}).limit(100),supabase.from('additional_options').select('*').eq('restaurant_id',id).order('created_at'),supabase.from('additional_option_categories').select('additional_option_id,category_id'),supabase.from('stock_movements').select('*, products(name)').eq('restaurant_id',id).order('created_at',{ascending:false}).limit(200)]);setProducts(p.data||[]);setStockMovements(sm.data||[]);setCategories(c.data||[]);setOrders(o.data||[]);setAddons((a.data||[]).map((x:any)=>({...x,category_ids:(m.data||[]).filter((z:any)=>z.additional_option_id===x.id).map((z:any)=>z.category_id)})))}
@@ -887,4 +935,4 @@ function AdminPanel(){
  </div>
 }
 export default function App(){const {pathname:path}=useLocation();if(path.startsWith('/m/'))return <PublicMenu/>;return <><RoutesFallback/></>}
-function RoutesFallback(){const location=useLocation();const path=location.pathname;if(path==='/cadastro')return <Auth mode="signup"/>;if(path==='/entrar')return <Auth mode="login"/>;if(path==='/painel')return <Dashboard/>;if(path==='/admin'||path==='/super-admin')return <AdminPanel/>;return <Landing/>}
+function RoutesFallback(){const location=useLocation();const path=location.pathname;if(path==='/recuperar-senha'||path==='/nova-senha')return <PasswordRecovery key={path} reset={path==='/nova-senha'}/>;if(path==='/cadastro')return <Auth mode="signup"/>;if(path==='/entrar')return <Auth mode="login"/>;if(path==='/painel')return <Dashboard/>;if(path==='/admin'||path==='/super-admin')return <AdminPanel/>;return <Landing/>}

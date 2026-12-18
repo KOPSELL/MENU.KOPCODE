@@ -104,6 +104,20 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
  const [part,setPart]=useState<'all'|'left'|'right'>('all'),[angle,setAngle]=useState(0),[fileName,setFileName]=useState(''),[preview,setPreview]=useState('')
  const source=useRef<File|null>(null)
  const camera=useRef<HTMLInputElement>(null),album=useRef<HTMLInputElement>(null)
+ async function scanPdf(file?:File){
+  if(!file||busy)return
+  work('Abrindo PDF…');warn('');set([]);read('');setFileName('');setPreview('');source.current=null
+  try{
+   const {readMenuPdf}=await import('./readMenuPdf')
+   const {text,entries,missed}=await readMenuPdf(file,categoryNames,work)
+   read(text)
+   if(!entries.length){warn('Não encontrei produtos com preços. Use uma linha por produto, como Xis salada R$ 25,00.');return}
+   set(entries)
+   if(missed.length)warn('Confira as páginas sem itens reconhecidos ('+missed.join(', ')+').')
+  }catch(err){
+   warn(err instanceof Error&&err.name==='PasswordException'?'Escolha um PDF sem senha.':err instanceof Error&&/^(Escolha|Divida)/.test(err.message)?err.message:'Não consegui ler o PDF. Confira o arquivo e sua conexão e tente novamente.')
+  }finally{work('')}
+ }
  async function scan(file?:File,region=part,rotation=angle){
   if(!file||busy)return
   source.current=file;setFileName(file.name);work('Preparando foto…');warn('');set([]);read('')
@@ -346,13 +360,15 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
    set([]);read('');show(false);onDone(Number(data))
   }catch{warn('Não foi possível cadastrar. Confira os campos e sua conexão.')}finally{work('')}
  }
- return <><button className="btn outline small" onClick={()=>show(true)}><Camera size={17}/>Importar por foto</button>
+ return <><button className="btn outline small" onClick={()=>show(true)}><Camera size={17}/>Importar por foto, PDF ou TXT</button>
  {open&&<div className="modal-backdrop"><section className="checkout-modal scan-box" role="dialog" aria-label="Importar cardápio">
- <div className="modal-head"><h2>Cardápio por foto</h2><button className="icon-btn" aria-label="Fechar" disabled={!!busy} onClick={()=>show(false)}><X/></button></div>
- <p>Use JPEG, JPG, PNG ou WebP. A foto fica neste aparelho. Comece pela página inteira. Revise os itens desmarcados antes de cadastrar.</p>
+ <div className="modal-head"><h2>Importar cardápio</h2><button className="icon-btn" aria-label="Fechar" disabled={!!busy} onClick={()=>show(false)}><X/></button></div>
+ <p>Escolha uma foto, um PDF de até 20 páginas e 20 MB ou uma lista TXT. Revise até 200 produtos por cadastro.</p>
  <input hidden style={{display:'none'}} ref={camera} type="file" accept="image/*,.jpg,.jpeg,.png,.webp" capture="environment" onChange={e=>{setPart('all');setAngle(0);void scan(e.target.files?.[0],'all',0);e.target.value=''}}/>
  <input hidden style={{display:'none'}} ref={album} type="file" accept="image/*,.jpg,.jpeg,.png,.webp" onChange={e=>{setPart('all');setAngle(0);void scan(e.target.files?.[0],'all',0);e.target.value=''}}/>
  <div className="scan-actions"><button className="btn primary" disabled={!!busy} onClick={()=>camera.current?.click()}><Camera size={18}/>Tirar foto</button><button className="btn outline" disabled={!!busy} onClick={()=>album.current?.click()}><ImagePlus size={18}/>Galeria</button></div>
+ <div className="scan-actions">
+ <label className="btn outline small" style={{cursor:'pointer'}}>Importar lista PDF<input hidden style={{display:'none'}} type="file" accept=".pdf,application/pdf" disabled={!!busy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void scanPdf(file)}}/></label>
  <label className="btn outline small" style={{cursor:'pointer'}}>Importar lista TXT<input hidden style={{display:'none'}} type="file" accept=".txt,text/plain" disabled={!!busy} onChange={async e=>{
   const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(!file)return
   try{
@@ -367,6 +383,8 @@ export function PhotoMenu({db,id,names,categoryNames,onDone}:{db:SupabaseClient;
    set(entries);setPreview('');setFileName('');warn('');read('')
   }catch{warn('Confira a lista TXT. Use Categoria;Produto;Preço no cabeçalho e uma linha por produto. Exemplo: Cafés;Cappuccino;12,00. Máximo de 200 itens.')}
  }}/></label>
+ </div>
+ <p>No PDF, use um produto por linha com o preço. Para tabelas ou TXT, use o cabeçalho Categoria;Produto;Preço. Confira os valores de páginas digitalizadas.</p>
  {fileName&&<div className="scan-actions"><small style={{width:'100%',overflowWrap:'anywhere'}}>Imagem: {fileName}</small><label style={{flex:'1'}}>Área de leitura<select aria-label="Área de leitura" disabled={!!busy} value={part} onChange={e=>setPart(e.target.value as typeof part)}><option value="all">Página inteira</option><option value="left">Metade esquerda</option><option value="right">Metade direita</option></select></label><label style={{flex:'1'}}>Rotação<select aria-label="Rotação" disabled={!!busy} value={angle} onChange={e=>setAngle(Number(e.target.value))}>{[0,90,180,270].map(n=><option key={n} value={n}>{n}°</option>)}</select></label><button className="btn outline full" disabled={!!busy} onClick={()=>void scan(source.current||undefined)}>Ler novamente</button></div>}
  {preview&&<details open={!rows.length}><summary>Conferir imagem selecionada</summary><img src={preview} alt="Prévia da área de leitura" style={{width:'100%',maxHeight:460,objectFit:'contain',marginTop:8,borderRadius:12}}/></details>}
  {busy&&<p role="status">{busy}</p>}

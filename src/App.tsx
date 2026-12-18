@@ -1,3 +1,4 @@
+import {CategoryDragList,CategoryDragRow} from './CategoryDrag'
 import {BluetoothSetup,mobilePrinting,sendRawBt,useMobilePrinting} from './BluetoothSetup'
 import './styles.css'
 import './menuTheme.css'
@@ -212,11 +213,13 @@ function CategoryOrder({shopId,categories,onSaved,onDelete}:{shopId:string;categ
   try{await onDelete(id)}catch(e:any){setError(e?.message||'Não foi possível excluir a categoria.')}finally{setBusy(false)}
  }
  return <div style={{display:'grid',gap:12}}>
-  <div style={{padding:14,border:'1px solid var(--line)',borderRadius:12}}><b>Ordem de exibição no cardápio</b><p style={{margin:'6px 0 0'}}>Use as setas para escolher qual categoria aparece primeiro. Salve para aplicar a nova ordem no cardápio do cliente.</p></div>
-  {draft.map((id,i)=>{const c=categories.find(x=>x.id===id);return c&&<div className="category-row" key={id} style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:8}}>
-   <span style={{flex:'1 1 150px',minWidth:0,display:'flex',gap:10,alignItems:'center',overflowWrap:'anywhere'}}><b style={{minWidth:30,textAlign:'center',padding:'6px 4px',borderRadius:8,background:'#8882'}}>{i+1}º</b><MenuIcon size={17}/>{c.name}{i===0&&<small className="availability yes">Primeira</small>}</span>
+  <div style={{padding:14,border:'1px solid var(--line)',borderRadius:12}}><b>Ordem de exibição no cardápio</b><p style={{margin:'6px 0 0'}}>Arraste pelo ícone de seis pontos ou use as setas para reordenar as categorias. Salve para aplicar a nova ordem no cardápio do cliente.</p></div>
+  <CategoryDragList ids={draft} change={setDraft}>
+  {draft.map((id,i)=>{const c=categories.find(x=>x.id===id);return c&&<CategoryDragRow key={id} id={id} name={c.name} disabled={busy||draft.length<2}>
+   <span style={{flex:'1 1 150px',minWidth:0,display:'flex',gap:10,alignItems:'center',overflowWrap:'anywhere'}}><b style={{minWidth:30,textAlign:'center',padding:'6px 4px',borderRadius:8,background:'#8882'}}>{i+1}º</b>{c.name}{i===0&&<small className="availability yes">Primeira</small>}</span>
    <div style={{display:'flex',gap:6,marginLeft:'auto'}}><button type="button" className="btn outline small" style={{minWidth:44,minHeight:44}} aria-label={'Subir '+c.name} title="Subir categoria" disabled={busy||i===0} onClick={()=>move(i,-1)}>↑</button><button type="button" className="btn outline small" style={{minWidth:44,minHeight:44}} aria-label={'Descer '+c.name} title="Descer categoria" disabled={busy||i===draft.length-1} onClick={()=>move(i,1)}>↓</button><button type="button" className="icon-btn danger" style={{minWidth:44,minHeight:44}} title={dirty?'Salve ou descarte a ordem antes de excluir':'Excluir categoria'} aria-label={'Excluir '+c.name} disabled={busy||dirty} onClick={()=>void remove(id)}><Trash2 size={16}/></button></div>
-  </div>})}
+  </CategoryDragRow>})}
+  </CategoryDragList>
   {error&&<p role="alert" className="error">{error}</p>}
   {categories.length>0&&<div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}><button type="button" className="btn primary" disabled={busy||!dirty} onClick={()=>void save()}>{busy?'Salvando…':'Salvar ordem das categorias'} <Check size={16}/></button>{dirty&&<button type="button" className="btn outline" disabled={busy} onClick={()=>{setDraft(categories.map(c=>c.id));setError('')}}>Desfazer alterações</button>}<small role="status">{dirty?'Alterações não salvas':'Ordem atual salva'}</small></div>}
  </div>

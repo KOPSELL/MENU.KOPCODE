@@ -33,6 +33,7 @@ const busy = new Set<string>()
 const key = (id: string) => 'menu-kopcode:mobile-printer:'+id
 const legacyKey = (id: string) => 'menu-kopcode:rawbt:'+id
 const infoKey = (id: string) => 'menu-kopcode:ble-printer:'+id
+export const autoKey = (id: string) => 'menu-kopcode:ble-auto:'+id
 export const RAWBT_STORE = 'https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter'
 export const isAndroid = () => /Android/i.test(navigator.userAgent)
 export const isAppleMobile = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
@@ -79,7 +80,7 @@ export function setMobileMode(id: string, mode: MobileMode){
  }
  localStorage.setItem(key(id),mode)
  localStorage.removeItem(legacyKey(id))
- if(mode!=='direct')disconnectPrinter(id)
+ if(mode!=='direct'){localStorage.removeItem(autoKey(id));disconnectPrinter(id)}
  changed()
 }
 async function attach(id: string, device: Device): Promise<PrinterInfo> {
@@ -151,7 +152,7 @@ export function sendRawBt(ticket: string){
  if(!isAndroid())throw Error('Use o Chrome em um celular Android.')
  window.location.assign(rawBtIntent(ticket))
 }
-export async function sendDirect(id: string, ticket: string, test=false){
+export async function sendDirect(id: string, ticket: string, test=false, beforeWrite?:()=>void){
  if(busy.has(id))throw Error('Já existe uma comanda sendo enviada. Aguarde.')
  busy.add(id)
  try{
@@ -171,6 +172,7 @@ export async function sendDirect(id: string, ticket: string, test=false){
    c.properties.writeWithoutResponse&&c.writeValueWithoutResponse?c.writeValueWithoutResponse.bind(c):
    c.writeValue?.bind(c)
   if(!write)throw Error('A impressora não aceita envio de dados neste canal.')
+  beforeWrite?.()
   try{
    for(let offset=0;offset<bytes.length;offset+=20){
     if(sessions.get(id)!==session||!session.device.gatt?.connected)throw Error('Desconectada')

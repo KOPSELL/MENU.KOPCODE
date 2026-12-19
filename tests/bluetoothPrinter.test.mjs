@@ -96,3 +96,65 @@ test('missing BLE profile, legacy RawBT settings and isolation',async()=>{
  assert.equal(mobileMode('legacy'),'off')
  assert.equal(localStorage.getItem('menu-kopcode:rawbt:legacy'),null)
 })
+
+const {autoBluetoothStart,setBluetoothAuto,printBleOrder,bleOrderState,BleUncertainError}=await import('../src/bluetoothOrders.ts')
+const lockTail=new Map()
+navigator.locks={request(key,callback){
+ const job=(lockTail.get(key)||Promise.resolve()).then(callback)
+ lockTail.set(key,job.catch(()=>{}))
+ return job
+}}
+let confirmations=0
+window.confirm=()=>{confirmations++;return false}
+
+test('automatic opt-in, same order concurrent events and explicit manual reprint',async()=>{
+ const {dev,writes}=printer('auto-device')
+ chosen=dev
+ await selectPrinter('auto-shop')
+ setMobileMode('auto-shop','direct')
+ assert.equal(autoBluetoothStart('auto-shop'),null)
+ setBluetoothAuto('auto-shop',true)
+ assert.ok(autoBluetoothStart('auto-shop'))
+ const answers=await Promise.all([printBleOrder('auto-shop','order-a','Comanda',true),printBleOrder('auto-shop','order-a','Comanda',true)])
+ assert.deepEqual(answers,['sent','already-sent'])
+ assert.equal(writes.length,1)
+ assert.equal(confirmations,0)
+ assert.equal(bleOrderState('auto-shop','order-a'),'sent')
+ assert.equal(await printBleOrder('auto-shop','order-a','Comanda',false),'cancelled')
+ assert.equal(confirmations,1)
+ window.confirm=()=>true
+ assert.equal(await printBleOrder('auto-shop','order-a','Comanda',false),'sent')
+ assert.equal(writes.length,2)
+ setBluetoothAuto('auto-shop',false)
+ assert.equal(autoBluetoothStart('auto-shop'),null)
+ assert.equal(mobileMode('auto-shop'),'direct')
+})
+test('failure before first write can safely retry after connection restored',async()=>{
+ const {dev,writes}=printer('reconnect-device')
+ chosen=dev
+ await selectPrinter('reconnect-shop');setMobileMode('reconnect-shop','direct')
+ setBluetoothAuto('reconnect-shop',true)
+ disconnectPrinter('reconnect-shop');chosen=printer('wrong-device').dev
+ await assert.rejects(printBleOrder('reconnect-shop','order-b','Comanda',true),/Permissão/)
+ assert.equal(bleOrderState('reconnect-shop','order-b'),null)
+ chosen=dev
+ assert.equal(await printBleOrder('reconnect-shop','order-b','Comanda',true),'sent')
+ assert.equal(writes.length,1)
+})
+test('partial transmission stays uncertain, never automatically replays; pause before first write sends nothing',async()=>{
+ const {dev,writes}=printer('partial-device',true)
+ chosen=dev
+ await selectPrinter('partial-shop');setMobileMode('partial-shop','direct')
+ setBluetoothAuto('partial-shop',true)
+ let eligibleCalls=0
+ assert.equal(await printBleOrder('partial-shop','cancelled','Comanda',true,()=>++eligibleCalls===1),'cancelled')
+ assert.equal(bleOrderState('partial-shop','cancelled'),null)
+ assert.equal(writes.length,0)
+ await assert.rejects(printBleOrder('partial-shop','order-c','Long order '.repeat(10),true),BleUncertainError)
+ assert.equal(writes.length,1)
+ assert.equal(bleOrderState('partial-shop','order-c'),'sending')
+ assert.equal(await printBleOrder('partial-shop','order-c','Long order '.repeat(10),true),'uncertain')
+ assert.equal(writes.length,1)
+ setMobileMode('partial-shop','rawbt')
+ assert.equal(autoBluetoothStart('partial-shop'),null)
+})

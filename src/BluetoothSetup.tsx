@@ -1,76 +1,72 @@
 import {useState,useSyncExternalStore} from 'react'
-import {Bluetooth,Printer} from 'lucide-react'
+import {Bluetooth,Printer,Smartphone,CheckCircle2} from 'lucide-react'
+import {connectedPrinter,connectionState,directSupported,disconnectPrinter,isAndroid,isAppleMobile,mobileMode,RAWBT_STORE,savedPrinter,selectPrinter,sendDirect,sendRawBt,setMobileMode,subscribePrinter} from './bluetoothPrinter'
+export {sendMobileTicket,disconnectPrinter,isAppleMobile} from './bluetoothPrinter'
 
-const storeUrl='https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter'
-const android=()=>/Android/i.test(navigator.userAgent)
-const key=(id:string)=>'menu-kopcode:rawbt:'+id
-export function mobilePrinting(id?:string){
- try{return !!id&&android()&&localStorage.getItem(key(id))==='1'}catch{return false}
-}
-function subscribe(listener:()=>void){
- window.addEventListener('kopcode-printer',listener)
- window.addEventListener('storage',listener)
- return ()=>{window.removeEventListener('kopcode-printer',listener);window.removeEventListener('storage',listener)}
-}
-export function useMobilePrinting(id?:string){
- return useSyncExternalStore(subscribe,()=>mobilePrinting(id))
-}
+export function mobilePrinting(id?:string){return mobileMode(id)!=='off'}
+export function useMobilePrinting(id?:string){return useSyncExternalStore(subscribePrinter,()=>mobilePrinting(id))}
 
-// 384 dots, 12 dots per character in ESC/POS font A. Strip embedded controls before adding ESC @.
-export function rawBtIntent(ticket:string){
- const clean=ticket.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e\n]/g,' ')
- const lines:string[]=[]
- for(let line of clean.split('\n')){
-  while(line.length>32){
-   const space=line.lastIndexOf(' ',32)
-   const cut=space>8?space:32
-   lines.push(line.slice(0,cut).trimEnd())
-   line=line.slice(cut).trimStart()
-  }
-  lines.push(line.trimEnd())
- }
- const payload=btoa('\x1b@'+lines.join('\n')+'\n\n\n\n')
- if(payload.length>60000)throw Error('Comanda muito longa. Desative o Bluetooth no painel e use a impressão do navegador.')
- return 'intent:base64,'+payload+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;S.browser_fallback_url='+encodeURIComponent(storeUrl)+';end'
-}
-export function sendRawBt(ticket:string){
- if(!android())throw Error('Use o Chrome em um celular Android.')
- const uri=rawBtIntent(ticket)
- window.location.assign(uri)
-}
+const sample=['MENU KOPCODE','TESTE DE IMPRESSAO - 58 mm','--------------------------------','12345678901234567890123456789012','1x Produto de teste','  + 1x Adicional','TOTAL: R$ 0,00','SEM VALOR COMERCIAL'].join('\n')
+
 export function BluetoothSetup({id}:{id:string}){
- const enabled=useMobilePrinting(id)
+ const enabled=useSyncExternalStore(subscribePrinter,()=>mobileMode(id))
+ const connected=useSyncExternalStore(subscribePrinter,()=>connectionState(id))
+ const [choice,choose]=useState<'direct'|'rawbt'>(()=>enabled==='rawbt'?'rawbt':'direct')
  const [notice,say]=useState('')
- const supported=android()
- function toggle(){
+ const [busy,setBusy]=useState(false)
+ const [tested,setTested]=useState(false)
+ const supported=isAndroid(),ble=directSupported(),apple=isAppleMobile()
+ const saved=savedPrinter(id)
+ async function connect(){
+  setBusy(true);setTested(false);say('')
   try{
-   if(enabled)localStorage.removeItem(key(id))
-   else localStorage.setItem(key(id),'1')
-   window.dispatchEvent(new Event('kopcode-printer'))
-   say(enabled?'A impressão voltou a usar o navegador.':'Os botões de impressão dos pedidos agora abrem o RawBT neste celular.')
-  }catch{say('Permita o armazenamento do site para salvar esta preferência.')}
+   const result=await selectPrinter(id,enabled==='direct')
+   say(result.name+' conectada. Envie o teste para verificar o papel.')
+  }catch(e){say(e instanceof Error?e.message:'Não foi possível conectar. Ligue o Bluetooth, aproxime a impressora ou use o RawBT.')}
+  finally{setBusy(false)}
  }
- function test(){
+ async function test(){
+  setBusy(true);setTested(false);say('')
   try{
-   sendRawBt(['MENU KOPCODE','TESTE DE IMPRESSAO - 58 mm','--------------------------------','12345678901234567890123456789012','1x Produto de teste','  + 1x Adicional','TOTAL: R$ 0,00','SEM VALOR COMERCIAL'].join('\n'))
-   say('Confira se saiu o papel com a linha de 32 números. Se a loja de apps abriu, instale o RawBT e repita o teste.')
-  }catch(e){say(e instanceof Error?e.message:'Não foi possível abrir o RawBT.')}
+   if(choice==='direct')await sendDirect(id,sample,true)
+   else sendRawBt(sample)
+   setTested(true)
+   say(choice==='direct'?'Dados do teste enviados. Confira se o papel saiu completo antes de ativar.':'Teste encaminhado ao RawBT. Se abriu o Google Play, instale o app e repita. Confirme apenas se o papel saiu.')
+  }catch(e){say(e instanceof Error?e.message:'Não foi possível enviar o teste.')}
+  finally{setBusy(false)}
  }
- return <details className="receive-details" style={{marginTop:14}} open={enabled||undefined}>
-  <summary style={{cursor:'pointer',paddingBlock:12}}><Bluetooth size={18} style={{verticalAlign:'middle'}}/> Impressora Bluetooth pelo celular <small> · Android · 58 mm{enabled?' · Ativada':''}</small></summary>
+ function activate(){
+  try{setMobileMode(id,choice);say('Impressão pelo celular ativada para esta loja. Use o ícone de impressora de cada pedido.');setTested(false)}
+  catch(e){say(e instanceof Error?e.message:'Não foi possível salvar a configuração.')}
+ }
+ function disable(){
+  try{setMobileMode(id,'off');setTested(false);say('Impressão pelo celular desativada. Os pedidos continuam disponíveis no painel.')}
+  catch{say('Não foi possível desativar. Verifique as permissões de armazenamento do navegador.')}
+ }
+ return <details className="receive-details" style={{marginTop:14}} open={enabled!=='off'||undefined}>
+  <summary style={{cursor:'pointer',paddingBlock:12}}><Bluetooth size={18} style={{verticalAlign:'middle'}}/> Impressora Bluetooth pelo celular <small> · 58 mm {enabled!=='off'?' · Ativada':''}</small></summary>
   <div style={{display:'grid',gap:12,padding:'4px 0 12px',fontSize:14,lineHeight:1.55}}>
-   <div>Envie a comanda com um toque no ícone de impressora do pedido. O envio pelo RawBT é manual e funciona com qualquer modalidade acima.</div>
-   <ol style={{margin:0,paddingLeft:22}}>
-    <li>Ligue a impressora e pareie pelo Bluetooth do Android.</li>
-    <li><a style={{textDecoration:'underline',fontWeight:700}} href={storeUrl} target="_blank" rel="noopener noreferrer">Instale o RawBT no Google Play</a>. No aplicativo, escolha a impressora Bluetooth e configure o papel de 58 mm.</li>
-    <li>Volte ao painel no Chrome, imprima o teste e ative a opção se o papel sair corretamente.</li>
-   </ol>
-   {supported?<div style={{display:'flex',flexWrap:'wrap',gap:8}}>
-    <button type="button" onClick={test} className="btn outline small"><Printer size={16}/> Imprimir teste</button>
-    <button type="button" className="btn primary small" aria-pressed={enabled} onClick={toggle}>{enabled?'Desativar neste celular':'Ativar neste celular'}</button>
-   </div>:<b>Abra esta seção no Chrome do Android para testar e ativar.</b>}
-   <small>A escolha vale para esta loja neste navegador. Ao imprimir, os dados da comanda serão enviados ao RawBT. Se o computador já imprime automaticamente, use este botão apenas para uma segunda via.</small>
-   {notice&&<div role="status">{notice}</div>}
+   <div className="receive-status"><b>{enabled==='direct'?(connected?'Conectada · '+connected:'Ativada · '+(saved?.name||'Impressora')+' · Reconectar'):enabled==='rawbt'?'Ativada via RawBT':'Não configurada'}</b><p style={{margin:'4px 0 0'}}>Mini impressora térmica portátil de 58 mm. Configure uma vez neste celular e imprima os pedidos pelo painel.</p></div>
+   {supported?<><div className="receive-options" style={{gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,200px),1fr))'}}>
+    <button type="button" disabled={busy} aria-pressed={choice==='direct'} className={'receive-option '+(choice==='direct'?'active':'')} onClick={()=>{choose('direct');setTested(false);say('')}}><Bluetooth size={22}/><b>Bluetooth direto</b><small>Sem instalar app. Requer impressora BLE ESC/POS e Chrome no Android.</small></button>
+    <button type="button" disabled={busy} aria-pressed={choice==='rawbt'} className={'receive-option '+(choice==='rawbt'?'active':'')} onClick={()=>{choose('rawbt');setTested(false);say('')}}><Smartphone size={22}/><b>Bluetooth via RawBT</b><small>Alternativa para impressoras Bluetooth clássico e outros modelos compatíveis.</small></button>
+   </div>
+   {choice==='direct'?<>
+    <ol style={{margin:0,paddingLeft:22}}><li>Ligue a impressora, coloque o papel térmico e ative o Bluetooth do celular.</li><li>Toque em buscar e selecione somente a sua impressora (pode aparecer como Mobile Printer, POS ou Printer).</li><li>Envie o teste. Se sair legível e completo, confirme a ativação.</li></ol>
+    {!ble?<p className="receive-status">Bluetooth direto indisponível neste navegador. Abra o Chrome no Android ou escolha RawBT.</p>:<div style={{display:'flex',flexWrap:'wrap',gap:8}}>
+     <button type="button" className="btn primary" disabled={busy} onClick={()=>void connect()}><Bluetooth size={18}/> {busy?'Aguarde…':enabled==='direct'?'Reconectar impressora':'Buscar impressora Bluetooth'}</button>
+     <button type="button" className="btn outline" disabled={busy||!connected} onClick={()=>void test()}><Printer size={17}/> Imprimir teste</button>
+     {connected&&<button type="button" className="btn outline" disabled={busy} onClick={()=>{disconnectPrinter(id);setTested(false);say('Desconectada.')}}>Desconectar</button>}
+    </div>}
+    <small>Se a impressora não aparecer ou o teste falhar, feche outros apps de impressão e tente novamente. Bluetooth clássico não aparece no seletor BLE; nesse caso use o RawBT.</small>
+   </>:<>
+    <ol style={{margin:0,paddingLeft:22}}><li>Ligue a impressora e pareie pelo Bluetooth do Android.</li><li><a style={{textDecoration:'underline',fontWeight:700}} href={RAWBT_STORE} target="_blank" rel="noopener noreferrer">Instale o RawBT no Google Play</a>. Selecione sua impressora Bluetooth no aplicativo e escolha papel de 58 mm.</li><li>Volte ao painel e envie um teste. Ative somente depois de conferir o papel.</li></ol>
+    <button type="button" disabled={busy} onClick={()=>void test()} className="btn outline"><Printer size={17}/> Imprimir teste via RawBT</button>
+   </>}
+   {tested&&<button type="button" className="btn primary" disabled={busy||(choice==='direct'&&!connected)} onClick={activate}><CheckCircle2 size={17}/> O teste saiu corretamente — ativar</button>}
+   {enabled!=='off'&&<button type="button" className="btn outline" disabled={busy} onClick={disable}>Desativar impressão neste celular</button>}
+   <small>O envio é manual, pelo ícone da impressora no pedido. A ativação fica salva neste navegador e não altera a impressão automática no computador. Não é possível confirmar pelo painel se o papel realmente saiu.</small></>:apple?<><b>iPhone / iPad</b><p>O Safari não oferece conexão direta Bluetooth com esta impressora. Use o aplicativo POSPrinter indicado pelo fabricante. Abra os detalhes de um pedido, toque em Copiar comanda e cole no modo de impressão de texto do app, se disponível.</p><small>Para usar a impressão integrada sem app, utilize o Chrome no Android com uma impressora BLE compatível.</small></>:<p>Abra esta seção no Chrome de um celular Android para configurar a impressora portátil. No computador, utilize a configuração de impressora de rede/USB já disponível abaixo.</p>}
+   {notice&&<div className="receive-status" role="status">{notice}</div>}
   </div>
  </details>
 }

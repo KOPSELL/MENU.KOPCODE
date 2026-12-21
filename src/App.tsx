@@ -1,6 +1,6 @@
 import {QrCode} from 'lucide-react'
 import {MenuQR} from './MenuQR'
-import {OrderNotifications,disableOrderNotifications} from './OrderNotifications'
+import {syncOrderPush,OrderNotifications,disableOrderNotifications} from './OrderNotifications'
 import {CategoryDragList,CategoryDragRow} from './CategoryDrag'
 import {BluetoothSetup,mobilePrinting,sendMobileTicket,useMobilePrinting,isAppleMobile,disconnectPrinter} from './BluetoothSetup'
 import {autoBluetoothStart,resetBluetoothAutoStart,printBleOrder,BleUncertainError,BlePermanentError,bleOrderState} from './bluetoothOrders'
@@ -510,6 +510,9 @@ function Dashboard(){const nav=useNavigate();const [tab,setTab]=useState(new URL
  },15000)
  return()=>{live=false;clearInterval(timer);void db.removeChannel(ch)}
  },[shop?.id,shop?.plan,shop?.order_channel])
+ useEffect(()=>{
+  if(shop?.id&&supabase)void syncOrderPush(supabase,shop.id).catch(()=>setMessage('Confira a ativação na aba Notificações.'))
+ },[shop?.id])
  if(!supabase)return <SetupNotice/>;if(loading)return <div className="loading">Carregando painel...</div>;if(!user)return null;if(!shop)return <div className="setup"><h2>Configure seu negócio</h2><p>Não encontramos um negócio vinculado a esta conta.</p><button className="btn primary" onClick={()=>nav('/cadastro')}>Criar conta novamente</button></div>
  async function loadCustomers(){
   if(!supabase||!shop)return;

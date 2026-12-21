@@ -1,6 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {createPortal} from 'react-dom'
-import {QrCode,Share2,Download,X} from 'lucide-react'
+import {Share2,Download} from 'lucide-react'
 import {QRCodeCanvas} from 'qrcode.react'
 
 async function makeFile(qr:HTMLCanvasElement,name:string,url:string){
@@ -31,16 +30,16 @@ async function makeFile(qr:HTMLCanvasElement,name:string,url:string){
  const bytes=await pdf.save()
  return new File([new Uint8Array(bytes).buffer],'cardapio-'+encodeURIComponent(new URL(url).pathname.split('/').pop()||'menu').slice(0,90)+'.pdf',{type:'application/pdf'})
 }
-export function MenuQR({name,url,light=false}:{name:string;url:string;light?:boolean}){
- const dialog=useRef<HTMLDialogElement>(null),qr=useRef<HTMLCanvasElement>(null)
- const [open,setOpen]=useState(false),[file,setFile]=useState<File|null>(null),[msg,setMsg]=useState('')
+export function MenuQR({name,url}:{name:string;url:string}){
+ const qr=useRef<HTMLCanvasElement>(null)
+ const [file,setFile]=useState<File|null>(null),[msg,setMsg]=useState('')
  useEffect(()=>{
-  if(!open)return
+  
   let active=true
   setFile(null);setMsg('')
-  makeFile(qr.current!,name,url).then(f=>{if(active)setFile(f)}).catch(()=>{if(active)setMsg('Falha ao criar o PDF. Feche e tente novamente.')})
+  makeFile(qr.current!,name,url).then(f=>{if(active)setFile(f)}).catch(()=>{if(active)setMsg('Falha ao criar o PDF. Reabra esta aba e tente novamente.')})
   return ()=>{active=false}
- },[open,url,name])
+ },[url,name])
  function download(){
   if(!file)return
   const href=URL.createObjectURL(file),a=document.createElement('a')
@@ -56,20 +55,15 @@ export function MenuQR({name,url,light=false}:{name:string;url:string;light?:boo
    await navigator.share({files:[file]})
   }catch(e){if(!(e instanceof Error&&e.name==='AbortError'))fallback()}
  }
- return <>
-  <button type="button" className={light?'btn white small':'btn outline'} onClick={()=>{setOpen(true);dialog.current?.showModal()}}><QrCode size={18}/> QR Code do cardápio</button>
-  {createPortal(<dialog ref={dialog} aria-label="QR Code do cardápio" onClose={()=>{setOpen(false);setFile(null)}} style={{padding:22,border:0,borderRadius:20,width:'min(400px,92vw)',maxHeight:'90dvh',margin:'auto',background:'white',color:'#153c34',textAlign:'center',boxSizing:'border-box'}}>
-   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10}}>
-    <strong style={{overflowWrap:'anywhere',fontSize:20}}>{name}</strong>
-    <button type="button" aria-label="Fechar" style={{background:'#edf4f0',color:'inherit',padding:10,borderRadius:24,border:0,cursor:'pointer'}} onClick={()=>dialog.current?.close()}><X size={20}/></button>
-   </div>
-   {open&&<QRCodeCanvas ref={qr} value={url} level="M" size={1200} marginSize={4} style={{display:'block',width:'min(100%,300px)',height:'auto',margin:'10px auto'}}/>}
+ return <section style={{padding:22,borderRadius:20,width:'100%',maxWidth:460,margin:'auto',background:'white',color:'#153c34',textAlign:'center',boxSizing:'border-box'}}>
+   <strong style={{overflowWrap:'anywhere',fontSize:22}}>{name}</strong>
+   <p>Aponte a câmera do celular para abrir o cardápio.</p>
+   <QRCodeCanvas ref={qr} value={url} level="M" size={1200} marginSize={4} style={{display:'block',width:'min(100%,300px)',height:'auto',margin:'10px auto'}}/>
    <a href={url} target="_blank" rel="noopener noreferrer" style={{color:'#116752',textDecoration:'underline'}}>Abrir cardápio para conferir</a>
    <div style={{display:'grid',gap:10,marginTop:18}}>
     <button type="button" className="btn primary" onClick={share} disabled={!file}><Share2 size={17}/> Encaminhar QR Code em PDF</button>
     <button type="button" className="btn outline" style={{color:'#153c34',borderColor:'#c6d6ce'}} onClick={download} disabled={!file}><Download size={17}/> Baixar PDF para imprimir</button>
    </div>
    <p role="status" style={{fontSize:14,lineHeight:1.5,color:'#486a61',marginTop:12}}>{msg||(file?'Escolha o WhatsApp ou outro aplicativo na tela de compartilhamento.':'Preparando PDF…')}</p>
-  </dialog>,document.body)}
- </>
+  </section>
 }

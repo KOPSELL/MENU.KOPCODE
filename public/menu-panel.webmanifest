@@ -1,0 +1,14 @@
+{
+ "id": "/painel",
+ "name": "Menu Kopcode — Pedidos",
+ "short_name": "Menu Kopcode",
+ "start_url": "/painel?tab=orders",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#10100f",
+ "theme_color": "#10100f",
+ "icons": [
+  {"src": "/menu-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+  {"src": "/menu-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+ ]
+}

@@ -52,3 +52,10 @@ Importe este repositório na Vercel, configure as mesmas variáveis de ambiente 
 ## Stack
 
 React, TypeScript, Vite, Supabase Auth/Database/Storage/Realtime, Lucide.
+
+### Diagnóstico de push em segundo plano
+- O backend já usa Web Push/VAPID (Google FCM no Chrome, APNs no Safari), sem OneSignal. O estado `sent` indica aceitação pelo provedor, não confirmação de exibição pelo aparelho.
+- Na Central de pedidos, reative as notificações se necessário. **Testar com painel fechado** agenda um teste no servidor após 20 segundos; feche a aba normalmente e bloqueie a tela. Não force a parada do Chrome. Confira notificações na tela bloqueada, modo Não Perturbe, permissões do navegador/site e atividade em segundo plano/bateria. Instale o app pelo painel para facilitar o acesso; no iPhone, a instalação na tela inicial é necessária.
+- A ação Imprimir/um toque no aviso abre a comanda autenticada; a impressão permanece manual quando necessário e usa os métodos existentes. Nunca se imprime automaticamente pelo service worker.
+- Para publicar a versão com teste atrasado, implante a Edge Function `menu-order-push` antes do frontend; nenhuma nova migração é necessária.
+- Validação local: `npm run build` e `node --test tests/*.test.mjs`. Valide a exibição real no aparelho com o teste atrasado.

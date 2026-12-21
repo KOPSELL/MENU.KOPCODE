@@ -1,0 +1,1 @@
+alter table public.categories add column if not exists product_order uuid[];

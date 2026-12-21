@@ -14,11 +14,11 @@ export function CategoryDragList({ids,change,children}:{ids:string[];change:(nex
  const pos=(id:string|number)=>ids.indexOf(String(id))+1
  return <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[vertical]}
   accessibility={{
-   screenReaderInstructions:{draggable:'Pressione espaço para mover a categoria, use as setas e pressione espaço para soltar ou Esc para cancelar.'},
+   screenReaderInstructions:{draggable:'Pressione espaço para mover o item, use as setas e pressione espaço para soltar ou Esc para cancelar.'},
    announcements:{
-    onDragStart:({active})=>'Movendo categoria da posição '+pos(active.id),
+    onDragStart:({active})=>'Movendo item da posição '+pos(active.id),
     onDragOver:({over})=>over?'Posição '+pos(over.id)+' de '+ids.length:'Fora da lista',
-    onDragEnd:({over})=>over?'Categoria na posição '+pos(over.id)+'. Salve para aplicar.':'Movimento cancelado',
+    onDragEnd:({over})=>over?'Item na posição '+pos(over.id)+'. Salve para aplicar.':'Movimento cancelado',
     onDragCancel:()=>'Movimento cancelado'
    }
   }}
@@ -39,7 +39,7 @@ export function CategoryDragRow({id,name,disabled,children}:{id:string;name:stri
   ...(isDragging?{zIndex:5,background:'var(--panel, Canvas)',borderRadius:12,boxShadow:'0 6px 22px #0003',outline:'2px solid var(--accent, currentColor)'}:{})
  }}>
   <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners}
-   disabled={disabled} aria-label={'Arrastar '+name} title="Arrastar categoria"
+   disabled={disabled} aria-label={'Arrastar '+name} title="Arrastar item"
    style={{touchAction:'none',userSelect:'none',cursor:isDragging?'grabbing':'grab',display:'grid',placeItems:'center',width:44,height:44,borderRadius:10,border:'1px solid var(--line)',background:'#8881',color:'inherit'}}>
    <GripVertical size={21}/>
   </button>

@@ -1,6 +1,28 @@
 import {useEffect,useState} from 'react'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {Bell,Check} from 'lucide-react'
+const oneApp='60a6b2ba-47ca-4b23-9467-14a339493a08'
+const deviceKey='menu.onesignal.device'
+let sdkPromise:Promise<any>|undefined
+function oneSDK(){
+ if(!sdkPromise)sdkPromise=new Promise<any>((resolve,reject)=>{
+  const w=window as any
+  const timer=setTimeout(()=>reject(Error('OneSignal indisponível. Recarregue a página.')),20000)
+  w.OneSignalDeferred=w.OneSignalDeferred||[]
+  w.OneSignalDeferred.push(async(os:any)=>{
+   try{
+    await os.init({appId:oneApp,serviceWorkerPath:'push/onesignal/OneSignalSDKWorker.js',serviceWorkerParam:{scope:'/push/onesignal/'},notifyButton:{enable:false},promptOptions:{slidedown:{prompts:[]}}})
+    resolve(os)
+   }catch(e){reject(e)}finally{clearTimeout(timer)}
+  })
+  const script=document.createElement('script')
+  script.src='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'
+  script.onerror=()=>reject(Error('Não foi possível carregar o OneSignal.'))
+  document.head.appendChild(script)
+ })
+ return sdkPromise
+}
+const oneEndpoint=()=>localStorage.getItem(deviceKey)
 const available=()=>typeof Notification!=='undefined'&&'serviceWorker'in navigator&&'PushManager'in window&&window.isSecureContext
 async function call(db:SupabaseClient,restaurantId:string,action:string,extra:Record<string,unknown>={}){
  const {data,error}=await db.functions.invoke('menu-order-push',{body:{restaurantId,action,...extra}})
@@ -22,6 +44,11 @@ async function registerWorker(){
  return r
 }
 export async function disableOrderNotifications(db:SupabaseClient,restaurantId:string){
+ const endpoint=oneEndpoint()
+ if(endpoint){
+  try{await call(db,restaurantId,'disable',{endpoint})}
+  finally{await (await oneSDK()).User.PushSubscription.optOut();localStorage.removeItem(deviceKey)}
+ }
  const sub=await subscription();if(!sub)return
  try{await call(db,restaurantId,'disable',{endpoint:sub.endpoint})}finally{await sub.unsubscribe()}
 }
@@ -32,8 +59,8 @@ export function OrderNotifications({db,restaurantId}:{db:SupabaseClient;restaura
  async function refresh(){
   if(!available())return
   setPermission(Notification.permission)
-  try{const sub=await subscription();if(!sub){if(active)setEnabled(false);return}
-   const data=await call(db,restaurantId,'status',{endpoint:sub.endpoint})
+  try{const endpoint=oneEndpoint()||(await subscription())?.endpoint;if(!endpoint){if(active)setEnabled(false);return}
+   const data=await call(db,restaurantId,'status',{endpoint})
    if(active)setEnabled(!!data.enabled&&Notification.permission==='granted')
   }catch{if(active){setEnabled(false);setMessage('Não foi possível verificar as notificações. Você pode tentar ativá-las novamente.')}}
  }
@@ -43,6 +70,19 @@ export function OrderNotifications({db,restaurantId}:{db:SupabaseClient;restaura
  },[db,restaurantId])
  async function enable(){if(!available()||busy)return;setBusy(true);setMessage('');try{
   const p=await Notification.requestPermission();setPermission(p);if(p!=='granted')throw Error('Permita notificações nas configurações do navegador e tente novamente.')
+  const provider=await call(db,restaurantId,'provider')
+  if(provider.appId===oneApp){
+   const os=await oneSDK()
+   const device=os.User.PushSubscription
+   await device.optIn()
+   for(let i=0;i<60&&(!device.id||!device.optedIn);i++)await new Promise(r=>setTimeout(r,200))
+   if(!device.id||!device.optedIn)throw Error('Assinatura OneSignal pendente. Tente novamente.')
+   const old=await subscription()
+   if(old){await call(db,restaurantId,'disable',{endpoint:old.endpoint});await old.unsubscribe()}
+   await call(db,restaurantId,'one_enable',{id:device.id,appId:oneApp})
+   localStorage.setItem(deviceKey,'onesignal:'+device.id)
+   setEnabled(true);setMessage('OneSignal ativado. Teste com o painel fechado.');return
+  }
   const registration=await registerWorker();
   const {publicKey}=await call(db,restaurantId,'key');const key=decodeKey(publicKey);let sub=await registration.pushManager.getSubscription();
   if(sub){const old=sub.options.applicationServerKey;const current=old&&new Uint8Array(old);if(!current||current.length!==key.length||current.some((b,i)=>b!==key[i])){await sub.unsubscribe();sub=null}}
@@ -50,7 +90,7 @@ export function OrderNotifications({db,restaurantId}:{db:SupabaseClient;restaura
   await call(db,restaurantId,'enable',{subscription:sub.toJSON()});setEnabled(true);setMessage('Notificações ativadas neste aparelho. Use o teste com painel fechado para conferir.')
  }catch(e){setMessage(e instanceof Error?e.message:'Não foi possível ativar.')}finally{setBusy(false)}}
  async function disable(){setBusy(true);setMessage('');try{await disableOrderNotifications(db,restaurantId);setEnabled(false);setMessage('Notificações desativadas neste aparelho.')}catch{setMessage('Não foi possível confirmar a desativação no servidor. Tente novamente.')}finally{setBusy(false)}}
- async function test(delayed=false){setBusy(true);setMessage('');try{const sub=await subscription();if(!sub)throw Error('Ative as notificações novamente.');await registerWorker();await call(db,restaurantId,delayed?'test_background':'test',{endpoint:sub.endpoint});setMessage(delayed?'Teste agendado para daqui a 20 segundos. Feche o painel normalmente e bloqueie a tela agora.':'Teste aceito pelo serviço push. Confira se o aviso apareceu no aparelho.')}catch(e){setMessage(e instanceof Error?e.message:'Não foi possível enviar o teste.')}finally{setBusy(false)}}
+ async function test(delayed=false){setBusy(true);setMessage('');try{const endpoint=oneEndpoint()||(await subscription())?.endpoint;if(!endpoint)throw Error('Ative as notificações novamente.');if(!oneEndpoint())await registerWorker();await call(db,restaurantId,delayed?'test_background':'test',{endpoint});setMessage(delayed?'Teste agendado para daqui a 20 segundos. Feche o painel normalmente e bloqueie a tela agora.':'Teste aceito pelo serviço push. Confira se o aviso apareceu no aparelho.')}catch(e){setMessage(e instanceof Error?e.message:'Não foi possível enviar o teste.')}finally{setBusy(false)}}
  return <div className="receive-guide" style={{margin:'12px 0',display:'grid',gap:8}}>
   <h4><Bell size={18} style={{verticalAlign:'middle'}}/> Notificações de novos pedidos</h4>
   <p>Receba avisos mesmo com o painel fechado. Toque em <b>Imprimir</b> na notificação para abrir a comanda e enviá-la à impressora configurada.</p>

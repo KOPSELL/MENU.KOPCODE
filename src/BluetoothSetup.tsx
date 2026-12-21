@@ -9,6 +9,39 @@ export function useMobilePrinting(id?:string){return useSyncExternalStore(subscr
 
 const sample=['MENU KOPCODE','TESTE DE IMPRESSAO - 58 mm','--------------------------------','12345678901234567890123456789012','1x Produto de teste','  + 1x Adicional','TOTAL: R$ 0,00','SEM VALOR COMERCIAL'].join('\n')
 
+export function appleFormat(id?:string){return localStorage.getItem('menu.apple.print.'+id)||'system'}
+export async function shareTicket(text:string,format:string){
+ if(!navigator.share)throw Error('Compartilhamento indisponível. Use Copiar comanda.')
+ try{
+  if(format==='text')return await navigator.share({text})
+  const lines=text.replace(/\r/g,'').split('\n').flatMap(line=>line.match(/.{1,32}/gu)||[''])
+  if(lines.length>360)throw Error('Comanda longa. Selecione Texto em Configurar impressão.')
+  const canvas=document.createElement('canvas')
+  canvas.width=576;canvas.height=48+lines.length*34
+  const ctx=canvas.getContext('2d')
+  if(!ctx)throw Error('Não foi possível criar a imagem.')
+  ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.fillStyle='black';ctx.font='bold 26px monospace'
+  lines.forEach((line,i)=>ctx.fillText(line,16,40+i*34,544))
+  const encoded=canvas.toDataURL('image/png').split(',')[1]
+  if(!encoded)throw Error('Use o formato Texto.')
+  const files=[new File([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],'comanda.png',{type:'image/png'})]
+  if(!navigator.canShare?.({files}))throw Error('Escolha Texto em Configurar impressão.')
+  await navigator.share({files})
+ }catch(e){if(!(e instanceof Error&&e.name==='AbortError'))throw e}
+}
+function ApplePrinter({id}:{id:string}){
+ const [format,setFormat]=useState(()=>appleFormat(id))
+ const [error,setError]=useState('')
+ return <section className="receive-guide">
+  <h4><Bluetooth size={18}/> Bluetooth Print · iPhone</h4>
+  <p>Conecte a impressora no aplicativo e teste com a comanda abaixo. Escolha o formato que o aplicativo aceita.</p>
+  <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{[['text','Texto'],['image','Imagem 58 mm'],['system','AirPrint']].map(([value,label])=><button type="button" key={value} aria-pressed={value===format} className={'btn '+(format===value?'primary':'outline')} onClick={()=>{localStorage.setItem('menu.apple.print.'+id,value);setFormat(value);setError('')}}>{label}</button>)}</div>
+  {format!=='system'&&<><p>Ao receber “Novo pedido”, toque no aviso, depois em “Bluetooth Print”. Escolha o app na lista e confirme a impressão. Se ele não aparecer, teste o outro formato ou copie a comanda.</p>
+  <button className="btn primary" type="button" onClick={()=>{setError('');void shareTicket(sample,format).catch(e=>setError(e.message))}}>Testar Bluetooth Print</button></>}
+  {error&&<p role="alert">{error}</p>}
+ </section>
+}
 export function BluetoothSetup({id,channel,paused,onPause,onCancelQueue,status}:{id:string;channel:string;paused:boolean;onPause:()=>void;onCancelQueue:()=>void;status:string}){
  const auto=useSyncExternalStore(subscribePrinter,()=>!!autoBluetoothStart(id))
  const allowed=channel==='print'||channel==='legacy'
@@ -53,6 +86,7 @@ export function BluetoothSetup({id,channel,paused,onPause,onCancelQueue,status}:
   try{setMobileMode(id,'off');setTested(false);say('Impressão pelo celular desativada. Os pedidos continuam disponíveis no painel.')}
   catch{say('Não foi possível desativar. Verifique as permissões de armazenamento do navegador.')}
  }
+ if(apple)return <ApplePrinter key={id} id={id}/>
  return <details className="receive-details" style={{marginTop:14}} open={enabled!=='off'||undefined}>
   <summary style={{cursor:'pointer',paddingBlock:12}}><Bluetooth size={18} style={{verticalAlign:'middle'}}/> Impressora Bluetooth pelo celular <small> · 58 mm {enabled!=='off'?' · Ativada':''}</small></summary>
   <div style={{display:'grid',gap:12,padding:'4px 0 12px',fontSize:14,lineHeight:1.55}}>
@@ -85,7 +119,7 @@ export function BluetoothSetup({id,channel,paused,onPause,onCancelQueue,status}:
     {!navigator.locks&&<small>Proteção entre abas indisponível neste navegador. Use o Chrome atualizado.</small>}
    </div>}
    {enabled==='rawbt'&&<small>RawBT funciona com um toque por pedido. O Chrome não permite iniciar o aplicativo automaticamente de forma confiável sem uma ação do usuário.</small>}
-   <small>Impressão manual sempre disponível no ícone do pedido. A preferência fica salva neste navegador. O painel não consegue confirmar se o papel realmente saiu.</small></>:apple?<><b>iPhone / iPad</b><p>O Safari não oferece conexão direta Bluetooth com esta impressora. Use o aplicativo POSPrinter indicado pelo fabricante. Abra os detalhes de um pedido, toque em Copiar comanda e cole no modo de impressão de texto do app, se disponível.</p><small>Para usar a impressão integrada sem app, utilize o Chrome no Android com uma impressora BLE compatível.</small></>:<p>Abra esta seção no Chrome de um celular Android para configurar a impressora portátil. No computador, utilize a configuração de impressora de rede/USB já disponível abaixo.</p>}
+   <small>Impressão manual sempre disponível no ícone do pedido. A preferência fica salva neste navegador. O painel não consegue confirmar se o papel realmente saiu.</small></>:<p>Abra esta seção no Chrome de um celular Android para configurar a impressora portátil. No computador, utilize a configuração de impressora de rede/USB já disponível abaixo.</p>}
    {notice&&<div className="receive-status" role="status">{notice}</div>}
   </div>
  </details>

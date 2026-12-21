@@ -1,0 +1,11 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
+const source=readFileSync(new URL('../public/menu-push-sw.js',import.meta.url),'utf8')
+const order='02b63211-6b4c-4e0a-a2df-6f9e76addc31'
+function worker(windows=[]){const handlers={},shown=[],opened=[];const self={location:{origin:'https://menu.kopcode.com.br'},addEventListener:(name,fn)=>handlers[name]=fn,registration:{showNotification:async(title,options)=>{shown.push({title,options})}},clients:{matchAll:async()=>windows,openWindow:async url=>opened.push(url)}};vm.runInNewContext(source,{self,URL});return {shown,opened,async fire(name,props){let result;handlers[name]({...props,waitUntil:p=>result=p});await result}}}
+test('new order exposes print and view actions, no customer info',async()=>{const w=worker();await w.fire('push',{data:{json:()=>({orderId:order,customerPhone:'private'})}});assert.equal(w.shown.length,1);assert.equal(w.shown[0].options.actions[0].action,'print');assert.equal(w.shown[0].options.tag,'menu-order-'+order);assert.ok(!JSON.stringify(w.shown).includes('private'))})
+test('print click opens exact authenticated panel route',async()=>{const w=worker();await w.fire('notificationclick',{action:'print',notification:{data:{orderId:order},close(){}}});const u=new URL(w.opened[0]);assert.equal(u.pathname,'/painel');assert.equal(u.searchParams.get('order'),order);assert.equal(u.searchParams.get('print'),'1')})
+test('invalid push is ignored, test has no print action',async()=>{const w=worker();await w.fire('push',{data:{json:()=>({orderId:'https://untrusted.invalid'})}});assert.equal(w.shown.length,0);await w.fire('push',{data:{json:()=>({test:true})}});assert.equal(w.shown.length,1);assert.equal(w.shown[0].options.actions,undefined)})
+test('existing panel receives exact route without opening another tab',async()=>{let target,focused=false;const w=worker([{url:'https://menu.kopcode.com.br/painel',navigate:async u=>{target=u;return {focus:async()=>{focused=true}}}}]);await w.fire('notificationclick',{action:'view',notification:{data:{orderId:order},close(){}}});assert.equal(new URL(target).searchParams.get('order'),order);assert.equal(focused,true);assert.equal(w.opened.length,0)})

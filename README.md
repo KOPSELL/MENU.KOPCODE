@@ -46,7 +46,7 @@ Importe este repositório na Vercel, configure as mesmas variáveis de ambiente 
 - O plano Básico encaminha o carrinho ao WhatsApp e não grava pedido no painel.
 - O plano Pro/Completo grava pedidos e notifica o painel aberto via Supabase Realtime. A permissão de notificações do navegador é solicitada pelo botão de sino.
 - A impressão é iniciada pelo navegador com a função imprimir comanda; impressão térmica automática em segundo plano exige um agente local/serviço de impressão e configuração específica da impressora.
-- Integração push mesmo com navegador fechado exige configurar OneSignal (App ID, SDK, service worker e credenciais). O campo `VITE_ONESIGNAL_APP_ID` está reservado; não é habilitado sem credenciais.
+- Notificações push de novos pedidos: na Central de pedidos, ative neste dispositivo e envie um teste. O service worker recebe eventos do backend mesmo com o painel fechado, quando o navegador/SO permite. A ação Imprimir abre a comanda autenticada; confirme o botão de impressão para iniciar RawBT ou Bluetooth. Nenhum dado do cliente é incluído na notificação. A migração `20261221164521_menu_order_push_notifications.sql` e a Edge Function `menu-order-push` são necessárias; as chaves VAPID são geradas e mantidas no banco com acesso exclusivo de service_role. Não é necessário OneSignal.
 - Nesta fase, todos os planos são gratuitos. Não há cobrança ou gateway de pagamento ligado.
 
 ## Stack

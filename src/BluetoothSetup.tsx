@@ -30,14 +30,14 @@ export async function shareTicket(text:string,format:string){
   await navigator.share({files});return true
  }catch(e){if(!(e instanceof Error&&e.name==='AbortError'))throw e;return false}
 }
-function ApplePrinter({id}:{id:string}){
+function ApplePrinter({id,guideOnly=false}:{id:string;guideOnly?:boolean}){
  const [format,setFormat]=useState(()=>appleFormat(id))
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
  const [sent,setSent]=useState(false)
  const key='menu.apple.tested.'+id
  const [verified,setVerified]=useState(()=>localStorage.getItem(key)||'')
- const installed=!!(navigator as Navigator & {standalone?:boolean}).standalone||window.matchMedia('(display-mode: standalone)').matches
+ const installed=!guideOnly&&!!(navigator as Navigator & {standalone?:boolean}).standalone||!guideOnly&&window.matchMedia('(display-mode: standalone)').matches
  return <section className="receive-guide" style={{display:'grid',gap:12,minWidth:0}}>
   <h4><Bluetooth size={18}/> Bluetooth Print · iPhone</h4>
   <div style={{padding:14,border:'1px solid var(--line)',borderRadius:16}}>
@@ -47,6 +47,7 @@ function ApplePrinter({id}:{id:string}){
    <details><summary>Minha impressora não aparece</summary><p>Desconecte outros celulares. Confira em Ajustes → Privacidade e Segurança → Bluetooth se o app tem permissão. Verifique se a impressora e o aplicativo são compatíveis com iOS. O pareamento é feito no aplicativo.</p></details>
   </div>
   <b>2 · Teste a comanda</b>
+  {guideOnly?<p>No iPhone, abra o MenuKopcode → Configurar impressão. Escolha Imagem 58 mm ou Texto e toque em <b>Testar Bluetooth Print</b>. Escolha o aplicativo e confirme se a comanda saiu no papel.</p>:<>
   <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{[['image','Imagem 58 mm'],['text','Texto'],['system','AirPrint']].map(([value,label])=><button type="button" disabled={busy} key={value} aria-pressed={value===format} className={'btn '+(format===value?'primary':'outline')} onClick={()=>{localStorage.setItem('menu.apple.print.'+id,value);setFormat(value);setError('');setSent(false)}}>{label}</button>)}</div>
   {format==='system'?<p>Para impressoras AirPrint, abra um pedido e toque em Imprimir comanda. Selecione a impressora na janela do iPhone.</p>:<>
    <p>Toque abaixo, escolha Bluetooth Print e confirme no app. Se ele não aparecer em Mais, alterne entre Imagem e Texto. Também é possível copiar a comanda no pedido.</p>
@@ -55,6 +56,7 @@ function ApplePrinter({id}:{id:string}){
    {verified===format&&<small role="status">Teste confirmado por você neste iPhone. A conexão é controlada pelo Bluetooth Print.</small>}
   </>}
   {error&&<p role="alert">{error}</p>}
+  </>}
   <b>3 · Receba pedidos com a tela bloqueada</b>
   {!installed&&<p>No iOS 16.4 ou mais recente, abra o painel no Safari. Toque em Compartilhar (ou … → Compartilhar) → Adicionar à Tela de Início. Abra pelo novo ícone e entre na sua conta. Selecione o formato de impressão ali também.</p>}
   <p>Em Notificações, ative os avisos, permita o acesso e faça o teste com a tela bloqueada.</p>
@@ -106,8 +108,9 @@ export function BluetoothSetup({id,channel,paused,onPause,onCancelQueue,status}:
   catch{say('Não foi possível desativar. Verifique as permissões de armazenamento do navegador.')}
  }
  if(apple)return <ApplePrinter key={id} id={id}/>
- return <details className="receive-details" style={{marginTop:14}} open={enabled!=='off'||undefined}>
-  <summary style={{cursor:'pointer',paddingBlock:12}}><Bluetooth size={18} style={{verticalAlign:'middle'}}/> Impressora Bluetooth pelo celular <small> · 58 mm {enabled!=='off'?' · Ativada':''}</small></summary>
+ return <><details className="receive-details" style={{marginTop:14}}><summary style={{cursor:"pointer",paddingBlock:14}}><Smartphone size={18} style={{verticalAlign:"middle"}}/> iPhone · Bluetooth Print <small> · Ver tutorial</small></summary><ApplePrinter key={id} id={id} guideOnly/></details>
+ <details className="receive-details" style={{marginTop:14}} open={enabled!=='off'||undefined}>
+  <summary style={{cursor:'pointer',paddingBlock:12}}><Bluetooth size={18} style={{verticalAlign:'middle'}}/> Android · Impressora Bluetooth <small> · 58 mm {enabled!=='off'?' · Ativada':''}</small></summary>
   <div style={{display:'grid',gap:12,padding:'4px 0 12px',fontSize:14,lineHeight:1.55}}>
    <div className="receive-status"><b>{enabled==='direct'?(connected?'Conectada · '+connected:'Ativada · '+(saved?.name||'Impressora')+' · Reconectar'):enabled==='rawbt'?'Ativada via RawBT':'Não configurada'}</b><p style={{margin:'4px 0 0'}}>Mini impressora térmica portátil de 58 mm. Configure uma vez neste celular e imprima os pedidos pelo painel.</p></div>
    {supported?<><div className="receive-options" style={{gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,200px),1fr))'}}>
@@ -141,5 +144,5 @@ export function BluetoothSetup({id,channel,paused,onPause,onCancelQueue,status}:
    <small>Impressão manual sempre disponível no ícone do pedido. A preferência fica salva neste navegador. O painel não consegue confirmar se o papel realmente saiu.</small></>:<p>Abra esta seção no Chrome de um celular Android para configurar a impressora portátil. No computador, utilize a configuração de impressora de rede/USB já disponível abaixo.</p>}
    {notice&&<div className="receive-status" role="status">{notice}</div>}
   </div>
- </details>
+ </details></>
 }

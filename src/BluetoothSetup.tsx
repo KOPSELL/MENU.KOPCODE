@@ -9,11 +9,11 @@ export function useMobilePrinting(id?:string){return useSyncExternalStore(subscr
 
 const sample=['MENU KOPCODE','TESTE DE IMPRESSAO - 58 mm','--------------------------------','12345678901234567890123456789012','1x Produto de teste','  + 1x Adicional','TOTAL: R$ 0,00','SEM VALOR COMERCIAL'].join('\n')
 
-export function appleFormat(id?:string){return localStorage.getItem('menu.apple.print.'+id)||'system'}
+export function appleFormat(id?:string){return localStorage.getItem('menu.apple.print.'+id)||'image'}
 export async function shareTicket(text:string,format:string){
  if(!navigator.share)throw Error('Compartilhamento indisponível. Use Copiar comanda.')
  try{
-  if(format==='text')return await navigator.share({text})
+  if(format==='text'){await navigator.share({text});return true}
   const lines=text.replace(/\r/g,'').split('\n').flatMap(line=>line.match(/.{1,32}/gu)||[''])
   if(lines.length>360)throw Error('Comanda longa. Selecione Texto em Configurar impressão.')
   const canvas=document.createElement('canvas')
@@ -27,19 +27,38 @@ export async function shareTicket(text:string,format:string){
   if(!encoded)throw Error('Use o formato Texto.')
   const files=[new File([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],'comanda.png',{type:'image/png'})]
   if(!navigator.canShare?.({files}))throw Error('Escolha Texto em Configurar impressão.')
-  await navigator.share({files})
- }catch(e){if(!(e instanceof Error&&e.name==='AbortError'))throw e}
+  await navigator.share({files});return true
+ }catch(e){if(!(e instanceof Error&&e.name==='AbortError'))throw e;return false}
 }
 function ApplePrinter({id}:{id:string}){
  const [format,setFormat]=useState(()=>appleFormat(id))
  const [error,setError]=useState('')
- return <section className="receive-guide">
+ const [busy,setBusy]=useState(false)
+ const [sent,setSent]=useState(false)
+ const key='menu.apple.tested.'+id
+ const [verified,setVerified]=useState(()=>localStorage.getItem(key)||'')
+ const installed=!!(navigator as Navigator & {standalone?:boolean}).standalone||window.matchMedia('(display-mode: standalone)').matches
+ return <section className="receive-guide" style={{display:'grid',gap:12,minWidth:0}}>
   <h4><Bluetooth size={18}/> Bluetooth Print · iPhone</h4>
-  <p>Conecte a impressora no aplicativo e teste com a comanda abaixo. Escolha o formato que o aplicativo aceita.</p>
-  <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{[['text','Texto'],['image','Imagem 58 mm'],['system','AirPrint']].map(([value,label])=><button type="button" key={value} aria-pressed={value===format} className={'btn '+(format===value?'primary':'outline')} onClick={()=>{localStorage.setItem('menu.apple.print.'+id,value);setFormat(value);setError('')}}>{label}</button>)}</div>
-  {format!=='system'&&<><p>Ao receber “Novo pedido”, toque no aviso, depois em “Bluetooth Print”. Escolha o app na lista e confirme a impressão. Se ele não aparecer, teste o outro formato ou copie a comanda.</p>
-  <button className="btn primary" type="button" onClick={()=>{setError('');void shareTicket(sample,format).catch(e=>setError(e.message))}}>Testar Bluetooth Print</button></>}
+  <div style={{padding:14,border:'1px solid var(--line)',borderRadius:16}}>
+   <b>1 · Conecte pelo Bluetooth Print</b>
+   <p>Ligue a impressora, coloque papel e ative o Bluetooth do iPhone. Abra o Bluetooth Print e permita o acesso ao Bluetooth.</p>
+   <p>Na lista de impressoras do app, procure o modelo, toque nele e imprima uma página de teste. Volte aqui quando sair no papel.</p>
+   <details><summary>Minha impressora não aparece</summary><p>Desconecte outros celulares. Confira em Ajustes → Privacidade e Segurança → Bluetooth se o app tem permissão. Verifique se a impressora e o aplicativo são compatíveis com iOS. O pareamento é feito no aplicativo.</p></details>
+  </div>
+  <b>2 · Teste a comanda</b>
+  <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{[['image','Imagem 58 mm'],['text','Texto'],['system','AirPrint']].map(([value,label])=><button type="button" disabled={busy} key={value} aria-pressed={value===format} className={'btn '+(format===value?'primary':'outline')} onClick={()=>{localStorage.setItem('menu.apple.print.'+id,value);setFormat(value);setError('');setSent(false)}}>{label}</button>)}</div>
+  {format==='system'?<p>Para impressoras AirPrint, abra um pedido e toque em Imprimir comanda. Selecione a impressora na janela do iPhone.</p>:<>
+   <p>Toque abaixo, escolha Bluetooth Print e confirme no app. Se ele não aparecer em Mais, alterne entre Imagem e Texto. Também é possível copiar a comanda no pedido.</p>
+   <button className="btn primary" type="button" disabled={busy} onClick={async()=>{setError('');setSent(false);setBusy(true);try{setSent(await shareTicket(sample,format))}catch{setError('Não foi possível compartilhar. Teste o outro formato ou copie o texto do pedido.')}finally{setBusy(false)}}}><Printer size={17}/> Testar Bluetooth Print</button>
+   {sent&&<button className="btn outline" type="button" onClick={()=>{localStorage.setItem(key,format);setVerified(format);setSent(false)}}>Sim, a comanda saiu no papel</button>}
+   {verified===format&&<small role="status">Teste confirmado por você neste iPhone. A conexão é controlada pelo Bluetooth Print.</small>}
+  </>}
   {error&&<p role="alert">{error}</p>}
+  <b>3 · Receba pedidos com a tela bloqueada</b>
+  {!installed&&<p>No iOS 16.4 ou mais recente, abra o painel no Safari. Toque em Compartilhar (ou … → Compartilhar) → Adicionar à Tela de Início. Abra pelo novo ícone e entre na sua conta. Selecione o formato de impressão ali também.</p>}
+  <p>Em Notificações, ative os avisos, permita o acesso e faça o teste com a tela bloqueada.</p>
+  <p><b>Novo pedido</b> → toque no aviso → {format==='system'?'Imprimir comanda → selecione a impressora.':'Bluetooth Print → escolha o app e confirme. O aviso sozinho não imprime.'}</p>
  </section>
 }
 export function BluetoothSetup({id,channel,paused,onPause,onCancelQueue,status}:{id:string;channel:string;paused:boolean;onPause:()=>void;onCancelQueue:()=>void;status:string}){
